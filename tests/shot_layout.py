@@ -136,6 +136,56 @@ def check_tables(root, tag, out):
                         f" (−{need - vw})"))
 
 
+# ── 웹 화면 안 (2026-11-28 · 판 2.4) — 결과 개요 · 점검 · 다이나믹 개요는 HTML 이라 위 셋으로는 안 보인다.
+#    페이지 안에서 JS 로 같은 것을 잰다: 카드끼리 겹침 · 카드 밖으로 나간 글 · 표 · 빈 그래프.
+WEB_JS = r"""(() => {
+  const out = [], R = e => e.getBoundingClientRect();
+  const name = c => ((c.querySelector('h3') || c).textContent || '').trim().slice(0, 14);
+  const cards = [...document.querySelectorAll('.card')].filter(c => c.offsetWidth > 0);
+  for (let i = 0; i < cards.length; i++) for (let j = i + 1; j < cards.length; j++) {
+    const a = R(cards[i]), b = R(cards[j]);
+    const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+    if (w > 2 && h > 2) out.push(['겹침', `카드«${name(cards[i])}» × 카드«${name(cards[j])}» — ${w|0}×${h|0}px`]);
+  }
+  for (const c of cards) {
+    const r = R(c);
+    for (const e of c.querySelectorAll('h3, .sub, .v, .n, .t, table, .chips, .btn, .big, .lab')) {
+      const q = R(e);
+      if (q.width && (q.right > r.right + 2 || q.left < r.left - 2))
+        out.push(['판 밖', `카드«${name(c)}» 안 ${e.tagName.toLowerCase()}.${e.className || '-'} 이 가로 ${Math.max(q.right - r.right, r.left - q.left)|0}px 나감`]);
+    }
+    if (c.scrollWidth > c.clientWidth + 2) out.push(['잘림', `카드«${name(c)}» 내용 ${c.scrollWidth}px 인데 ${c.clientWidth}px`]);
+  }
+  for (const ch of document.querySelectorAll('.chart, #heat')) {
+    if (!ch.querySelector('canvas') && !ch.querySelector('.empty')) out.push(['빈 그래프', `#${ch.id} 에 그림이 없음`]);
+    else if (ch.offsetWidth < 40 || ch.offsetHeight < 40) out.push(['눌림', `#${ch.id} 가 ${ch.offsetWidth}×${ch.offsetHeight}px`]);
+  }
+  return out;
+})()"""
+
+
+def check_web(root, tag, out):
+    """보이는 웹 화면마다 `WEB_JS` 를 돌려 결과를 받는다 (카드가 떠오르는 움직임 0.5 초가 끝난 뒤)."""
+    try:
+        from PySide6.QtWebEngineWidgets import QWebEngineView
+    except ImportError:
+        return
+    views = [v for v in root.findChildren(QWebEngineView) if v.isVisible()]
+    for v in views:
+        got = []
+        pump(1.5)
+        v.page().runJavaScript(WEB_JS, 0, lambda r, g=got: g.append(r))
+        t0 = time.time()
+        while not got and time.time() - t0 < 10:
+            pump(0.1)
+        if not got:
+            out.append(("웹 답 없음", tag, "웹 화면이 10초 안에 검사 결과를 안 돌려줌"))
+            continue
+        for kind, msg in (got[0] or []):
+            out.append((kind, tag + "·웹", msg))
+    print(f"  ({tag}) 웹 화면 {len(views)}개 훑음", flush=True)
+
+
 win = APP.Proto(); win.resize(1700, 1000); win.show(); pump(0.5)
 win._start_solve(str(REPO / "cases" / "ACDC_case24_MatACDC_24h.xlsx"))
 for _ in range(60):
@@ -146,14 +196,14 @@ pump(1.2)
 
 found = []
 # 앱 2.3 — 결과는 개요부터 뜬다. 개요 · 점검 · 다이나믹 개요를 먼저 훑고, 그래프와 표 화면으로 간다.
-check(win.centralWidget(), "밝게·개요", found)
+check(win.centralWidget(), "밝게·개요", found); check_web(win.centralWidget(), "밝게·개요", found)
 win.nav_go("점검"); pump(1.0)
-check(win.centralWidget(), "밝게·점검", found)
+check(win.centralWidget(), "밝게·점검", found); check_web(win.centralWidget(), "밝게·점검", found)
 win.nav_go("계통 데이터"); pump(1.0)
 check(win.centralWidget(), "밝게·계통 데이터", found)
 win.nav_go("결과"); pump(0.8)
 win.set_mode("다이나믹"); pump(1.0)
-check(win.centralWidget(), "밝게·다이나믹 개요", found)
+check(win.centralWidget(), "밝게·다이나믹 개요", found); check_web(win.centralWidget(), "밝게·다이나믹 개요", found)
 win.set_mode("스냅샷"); pump(0.8)
 win.open_details(); pump(1.0)
 root = win.centralWidget()
@@ -180,6 +230,11 @@ win.toggle_theme(); pump(0.6)
 # 좁은 창
 win.resize(1400, 900); pump(1.0)
 check(win.centralWidget(), "1400×900", found)
+win.nav_go("결과"); pump(0.8); win.open_overview(); pump(1.5)
+print(f"  (좁은 창) 모드 {win.mode} · 개요 {win.overview_on} · 표 탭 {getattr(win, 'table_tab', '')}", flush=True)
+check_web(win.centralWidget(), "1400×900·개요", found)
+win.resize(1040, 660); pump(1.0)
+check_web(win.centralWidget(), "1040×660·개요", found)
 
 seen, uniq = set(), []
 for kind, tag, msg in found:
