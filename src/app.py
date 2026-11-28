@@ -377,7 +377,7 @@ class CurveThread(QThread):
 #             case24 위반이 26 → 23건이 됐다(3건이 가짜였다).
 # ⚠️ 올릴 때는 `packaging/unigrid.iss` 의 AppVer 도 같이 올린다 —
 #    설치본 파일 이름이 거기서 나온다.
-VERSION = "2.3"
+VERSION = "2.4"
 
 
 # ─────────────────────────────────────────── 색
@@ -2066,15 +2066,45 @@ def popup_in(w, ms=150, drop=6):
 
 
 class _MotionFilter(QObject):
-    """앱 전체에 한 곳에서 건다 — D 단추 누름 물결 · E 대화상자 나타남."""
+    """D 단추 누름 물결 · E 대화상자 나타남 — 위젯마다 건다.
+
+    🚨 처음엔 앱 전체(`QApplication.installEventFilter`)에 걸었다. 웹 화면(QtWebEngine)이
+    들어오자 PySide 가 엔진 내부 객체를 감싸려다 되풀이에 빠져 죽었다(SIGSEGV · 2026-11-28 ·
+    Qt 쪽에도 같은 보고가 있다). 그래서 창 · 단추 · 고르개 · 새로 생긴 자식 창에만 건다.
+    `arm(root)` = root 와 그 안 단추 · 고르개에 건다. 새 자식 창(대화상자 · 펼침 창)은
+    걸린 위젯의 `ChildAdded` 로 잡아 그 창에도 걸고, 그 창이 뜰 때(`Show`) 안의 단추에 건다.
+    """
 
     def __init__(self, win):
         super().__init__(win)
         self._win = win
 
+    def _hook(self, w):
+        if not getattr(w, "_motion_on", False):
+            w._motion_on = True
+            w.installEventFilter(self)
+
+    def arm(self, root):
+        try:
+            self._hook(root)
+            for w in root.findChildren(QPushButton) + root.findChildren(QComboBox):
+                self._hook(w)
+        except RuntimeError:
+            pass
+
     def eventFilter(self, o, e):
         try:
             t = e.type()
+            if t == QEvent.ChildAdded:
+                ch = e.child()
+                if isinstance(ch, (QDialog, QPushButton, QComboBox)) or (
+                        isinstance(ch, QWidget) and o is self._win):
+                    self._hook(ch)
+                return False
+            if t == QEvent.Show and isinstance(o, QWidget) and o.isWindow():
+                QTimer.singleShot(0, lambda w=o: self.arm(w))
+            if t == QEvent.MouseButtonPress and isinstance(o, QComboBox):
+                self._hook(o.view().window())       # 펼침 목록 창 — 뜰 때 `popup_in`
             if (t == QEvent.MouseButtonPress and isinstance(o, QPushButton)
                     and o.isEnabled() and o.isVisible()):
                 # 누르는 순간 단추 바탕이 파랗게 바뀐다(QSS `QPushButton:pressed`) — 그 위엔
@@ -2541,7 +2571,7 @@ class Proto(QMainWindow):
         self.dark = False
         # 앱 2.3 D·E — 단추 누름 물결 · 대화상자 나타남을 앱 전체에 한 곳에서 건다
         self._motion = _MotionFilter(self)
-        QApplication.instance().installEventFilter(self._motion)
+        self._motion.arm(self)      # 앱 전체가 아니라 창에 건다 — 클래스 설명 🚨
         # 앱 2.3 — 풍선말이 흐려졌다 나타난다 (Qt 에 이미 있는 효과를 켠다)
         #    ⚠️ 개별 효과는 「UI 효과 전체(`UI_General`)」가 켜져 있어야 돈다
         for eff in (Qt.UI_General, Qt.UI_AnimateTooltip, Qt.UI_FadeTooltip):
@@ -2654,6 +2684,7 @@ class Proto(QMainWindow):
         # 너무 작아지지는 않게 바닥만 둔다.
         self.setMinimumSize(1040, 660)
         self.build()
+        self._motion.arm(self)
 
     # ── 테마 ──
     @property
@@ -3186,6 +3217,7 @@ class Proto(QMainWindow):
         # (다시 그리는 중이므로 돌아온 값은 안 본다 — 곧 그릴 화면이 이미 새 상태다.)
         self._fold_for_room()
         self.build()
+        self._motion.arm(self)      # 새로 그린 단추 · 고르개에 물결을 건다
         # 앱 2.3 — 고른 단추가 바뀐 묶음은 알약을 옛 자리에서 민다(자리가 잡힌 뒤라 다음 차례에)
         self._seg_prev = getattr(self, "_seg_prev", {})
         QTimer.singleShot(0, lambda: slide_segs(self, self._seg_prev, self.c["accent"]))
@@ -3992,12 +4024,21 @@ class Proto(QMainWindow):
         # 개요와 같은 꼴(숫자 카드 · 넘은 비율 막대 · 전압 그래프 · 부하율 막대)로 따로 그린다.
         if focus and _tab_base(self.table_tab) == "점검":
             import overview
+            if os.environ.get("UNIGRID_WEB_OVERVIEW") != "0":     # 웹 화면 (2026-11-28 · 혼합 방식)
+                import web_overview
+                v.addWidget(web_overview.check_board(self), 1)
+                return w
             v.addWidget(_clear_scroll(overview.check_board(self)), 1)
             return w
         # 앱 2.3 (2026-11-03) — 스냅샷 결과는 **개요**부터 보인다. 그래프 · 표는 「자세히」로.
         if self.sol is not None and self.mode == "스냅샷" and not focus:
             if getattr(self, "overview_on", True):
                 import overview
+                # 웹 개요(2026-11-28 · 혼합 방식) — 기본으로 켬 · `UNIGRID_WEB_OVERVIEW=0` 이면 옛 Qt 화면
+                if os.environ.get("UNIGRID_WEB_OVERVIEW") != "0":
+                    import web_overview
+                    v.addWidget(web_overview.page(self), 1)
+                    return w
                 # 개요도 스크롤에 담는다 — 카드들의 최소 높이(약 770 px)가 창 최소 세로가 되지 않게
                 v.addWidget(_clear_scroll(overview.page(self)), 1)
                 return w
@@ -4006,6 +4047,10 @@ class Proto(QMainWindow):
         if (self.sol is not None and self.mode == "다이나믹" and not focus
                 and getattr(self, "overview_on", True)):
             import overview
+            if os.environ.get("UNIGRID_WEB_OVERVIEW") != "0":     # 웹 화면 (2026-11-28 · 혼합 방식)
+                import web_overview
+                v.addWidget(web_overview.dyn_page(self), 1)
+                return w
             v.addWidget(_clear_scroll(overview.dyn_page(self)), 1)
             return w
         # 🚨 시나리오 목록은 **여기 있지 않다** (2026-08-15). 위에 두면 줄마다 자리를 먹어

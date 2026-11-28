@@ -1,0 +1,502 @@
+# -*- coding: utf-8 -*-
+"""결과 개요 · 점검 · 다이나믹 개요를 웹(HTML · ECharts)으로 그린다 (2026-11-28 · 혼합 방식 B).
+
+숫자는 `overview.summary` · `app.viol()` 를 그대로 쓴다 — 계산 쪽은 안 건드린다.
+기본으로 `app.center()` 가 이 화면들을 쓴다. `UNIGRID_WEB_OVERVIEW=0` 이면 옛 Qt 화면(`overview.py`).
+웹 → 파이썬은 JS 콘솔 메시지로 넘긴다(`unigrid:card:<키>:x:y:w:h` · `unigrid:time:<k>` · `unigrid:details`).
+그래프 라이브러리 = `src/web/echarts.min.js` (ECharts 5.5.0 · Apache 2.0 · 인터넷 없이 읽음).
+"""
+from __future__ import annotations
+
+import json
+import math
+import os
+import time
+from pathlib import Path
+
+# ⚠️ 화면 없이 띄우는 시험(`QT_QPA_PLATFORM=offscreen`)에서는 GPU 가 없어 Chromium 의 화면 합성
+#    스레드(VizCompositorThread)가 죽었다(SIGSEGV · 2026-11-28 · shot_motion 등 셋). 그때만 GPU 를 끈다.
+#    웹 엔진은 첫 웹 화면을 만들 때 이 값을 읽으므로 이 모듈을 불러올 때 넣으면 된다.
+if os.environ.get("QT_QPA_PLATFORM") == "offscreen":
+    os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-gpu")
+
+import numpy as np
+
+import overview as OV
+import charts
+import topology as T
+
+WEB = Path(__file__).resolve().parent / "web"
+TOPO_MAX = 150      # 버스가 이보다 많으면 계통도를 안 그린다 (force 배치가 무거움)
+HEAT_SHOW = 8       # 시간대별 위반 — 많이 넘은 순으로 이만큼만
+
+
+def _clean(x):
+    """JSON 에 못 넣는 NaN · numpy 값을 고친다."""
+    if isinstance(x, dict):
+        return {k: _clean(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_clean(v) for v in x]
+    if isinstance(x, (np.floating, float)):
+        return None if not math.isfinite(float(x)) else float(x)
+    if isinstance(x, np.integer):
+        return int(x)
+    return x
+
+
+# ── 값 모으기 ────────────────────────────────────────────────────
+def _common(app):
+    return dict(dark=bool(app.dark), c=app.c, amb=OV.AMB, amb_text=OV.AMB_TEXT, ac=OV.AC_COL, dc=OV.DC_COL)
+
+
+def _loads(sol, t, cap=16):
+    br = sol.at("Branch", t)
+    if not br.size:
+        return []
+    iF, iT = OV._col(sol, "Branch", "From"), OV._col(sol, "Branch", "To")
+    iL, iC = OV._col(sol, "Branch", "Loading[%]"), OV._col(sol, "Branch", "Capacity[MVA]")
+    rows = [(f"{int(r[iF])}–{int(r[iT])}", round(float(r[iL]), 1)) for r in br
+            if iL >= 0 and OV.checks._rated(r, iC, iL)]
+    return sorted(rows, key=lambda r: -r[1])[:cap]
+
+
+def _topo(sol):
+    gk = T.build_graph(sol)
+    n = dict(n_ac=sum(k == "AC" for k in gk.kind), n_dc=sum(k == "DC" for k in gk.kind),
+             n_icn=sum(k == "IC" for _a, _b, k in gk.edges), topo=None)
+    if len(gk.keys) <= TOPO_MAX:
+        n["topo"] = dict(nodes=[[gk.label[i], gk.kind[i]] for i in range(len(gk.keys))],
+                         edges=[[a, b, k] for a, b, k in gk.edges])
+    return n
+
+
+def _bus(sol, t):
+    names, vm, vmin, vmax, kind = charts._bus_table(sol, t)
+    return dict(names=names, vm=[round(float(x), 4) for x in vm],
+                lo=[float(x) for x in vmin], hi=[float(x) for x in vmax], kind=kind)
+
+
+def data_snapshot(app):
+    sol, t = app.sol, app.t
+    s = OV.summary(sol, t)
+    d = _common(app)
+    d.update(conv=s["converged"], iters=s["iters"], mis=s["mis"],
+             n_v=s["n_v"], n_l=s["n_l"], n_near=s["n_near"], n_reach=s["n_reach"],
+             n_gen_lim=s["n_gen_lim"], n_ic_lim=s["n_ic_lim"], n_ic=s["n_ic"],
+             top=s["top"], vmin_all=s["vmin"], vmax_all=s["vmax"],
+             work=[list(r[:7]) for r in s["work"]], bus=_bus(sol, t), loads=_loads(sol, t))
+    d.update(_topo(sol))
+    return d
+
+
+def data_check(app):
+    sol, t = app.sol, app.t
+    s = OV.summary(sol, t)
+    viol = app.viol()
+    d = _common(app)
+    near_l = [[n, v] for n, v in _loads(sol, t, cap=10_000) if OV.NEAR_LOAD <= v < 100.0]
+    d.update(n_ic_lim=s["n_ic_lim"], n_ic=s["n_ic"], n_gen_lim=s["n_gen_lim"], top=s["top"],
+             vmin_all=s["vmin"], vmax_all=s["vmax"],
+             vrows=[list(r[:7]) for r in s["work"] if r[0] == "넘음" and r[1] == "전압"],
+             lrows=[list(r[:7]) for r in s["work"] if r[0] == "넘음" and r[1] == "선로"],
+             near_v=[[r[2], r[3].replace(" pu", "")] for r in s["work"] if r[0] == "근접"],
+             near_l=near_l, near_pu=OV.NEAR_PU, near_load=OV.NEAR_LOAD,
+             bus=_bus(sol, t), loads=_loads(sol, t),
+             dev={nm: [[str(x) for x in viol.get(nm, ([], []))[0]],
+                       [[str(x) for x in r] for r in viol.get(nm, ([], []))[1]]]
+                  for nm in ("변환기 한계", "발전기 한계")})
+    return d
+
+
+def data_dyn(app):
+    sol = app.sol
+    n_t = int(getattr(sol, "n_time", 1) or 1)
+    per = [OV.summary(sol, t) for t in range(n_t)]
+    cells, worst = {}, {}
+    wv = wl = None
+    for t in range(n_t):
+        for kind, name, val, _lim, ex, ratio in per[t]["rows"]:
+            key = (kind, name)
+            cells.setdefault(key, [None] * n_t)[t] = [float(ratio), val, ex]
+            worst[key] = max(worst.get(key, 0.0), float(ratio))
+            if kind == "전압" and (wv is None or ratio > wv[0]):
+                wv = (ratio, t, name, val, ex)
+            if kind == "선로" and (wl is None or ratio > wl[0]):
+                wl = (ratio, t, name, val, ex)
+    keys = sorted(cells, key=lambda k: -worst[k])
+    tops = [per[t]["top"] for t in range(n_t)]
+    count = [per[t]["n_v"] + per[t]["n_l"] for t in range(n_t)]
+    t_bad = int(np.argmax(count)) if max(count) > 0 else None
+    bt = charts._bus_table(sol, 0)
+    lo_g = float(bt[2][0]) if len(bt[2]) and float(np.ptp(bt[2])) < 1e-9 else None
+    hi_g = float(bt[3][0]) if len(bt[3]) and float(np.ptp(bt[3])) < 1e-9 else None
+    hours = lambda f: [t for t in range(n_t) if f(per[t])]
+    d = _common(app)
+    d.update(n_t=n_t, conv=bool(getattr(sol, "converged", True)),
+             hours_v=hours(lambda p: p["n_v"]), hours_l=hours(lambda p: p["n_l"]),
+             hours_d=hours(lambda p: p["n_gen_lim"] + p["n_ic_lim"]),
+             wv=[wv[1], wv[2], float(wv[4])] if wv else None,
+             wl=[wl[1], wl[2], float(wl[3].split()[0])] if wl else None,
+             rated=any(tp is not None for tp in tops),
+             heat_keys=[[k[0], k[1]] for k in keys[:HEAT_SHOW]],
+             heat=[cells[k] for k in keys[:HEAT_SHOW]], n_keys=len(keys),
+             t_bad=t_bad, count=count,
+             bad_row=(list(per[t_bad]["rows"][0][:3]) if t_bad is not None else None),
+             bad_nv=(per[t_bad]["n_v"] if t_bad is not None else 0),
+             bad_nl=(per[t_bad]["n_l"] if t_bad is not None else 0),
+             vmin=[p["vmin"] for p in per], vmax=[p["vmax"] for p in per], lo=lo_g, hi=hi_g,
+             over=[[float(r[2].split()[0]) for r in p["rows"] if r[0] == "전압"] for p in per],
+             tops=[tp[0] if tp else None for tp in tops], top_names=[tp[1] if tp else "" for tp in tops])
+    d.update(_topo(sol))
+    return d
+
+
+# ── 화면 하나 = QWebEngineView 하나 ─────────────────────────────────
+def _html(script, d):
+    return HEAD + "<script>const D=" + json.dumps(_clean(d), ensure_ascii=False, allow_nan=False) + ";" \
+        + COMMON_JS + script + "</script></body></html>"
+
+
+def html_of(kind, d):
+    """앱 없이 브라우저로 볼 HTML (비교 페이지용)."""
+    return _html({"snapshot": SNAP_JS, "check": CHECK_JS, "dyn": DYN_JS}[kind], d)
+
+
+def _view(app, script, d):
+    from PySide6.QtCore import QPoint, QRect, QTimer, QUrl
+    from PySide6.QtGui import QColor
+    from PySide6.QtWebEngineCore import QWebEnginePage
+    from PySide6.QtWebEngineWidgets import QWebEngineView
+
+    class Page(QWebEnginePage):
+        # 웹 → 파이썬. (처음엔 `unigrid://` 주소로 넘겼는데 웹 엔진이 모르는 주소라며 막았다 · 2026-11-28)
+        def javaScriptConsoleMessage(self, _lv, msg, _line, _src):
+            if not msg.startswith("unigrid:"):
+                return
+            part = msg.split(":")
+            if part[1] == "card":
+                key, x, y, w, h = part[2:7]
+                host = getattr(app, "_center_w", None)
+                if host is None or getattr(app, "_float", None) is not None:
+                    return
+                r = QRect(view.mapTo(host, QPoint(int(float(x)), int(float(y)))),
+                          QRect(0, 0, int(float(w)), int(float(h))).size())
+                app._float = OV.FloatCard(app, key, r)
+            elif part[1] == "time":     # 화면을 다시 그리면 이 view 가 지워진다 — 이 호출이 끝난 뒤에
+                QTimer.singleShot(0, lambda k=int(part[2]): app.goto_time(k))
+            elif part[1] == "details":
+                QTimer.singleShot(0, app.open_details)
+
+    view = QWebEngineView()
+    view.setPage(Page(view))
+    view.page().setBackgroundColor(QColor(app.c["bg"]))
+    t0 = time.perf_counter()
+    view.loadFinished.connect(lambda ok: print(f"[web_overview] 불러오기 {ok} · {time.perf_counter() - t0:.2f} s", flush=True))
+    view.setHtml(_html(script, d), QUrl.fromLocalFile(str(WEB) + "/"))
+    return view
+
+
+def page(app):
+    """스냅샷 결과 개요 — `overview.page` 자리."""
+    app._ov_cards = {}
+    return _view(app, SNAP_JS, data_snapshot(app))
+
+
+def check_board(app):
+    """점검 — `overview.check_board` 자리. 알림 카드(탭 자동 조정 등)는 기존 Qt 위젯을 아래에 붙인다."""
+    from PySide6.QtWidgets import QVBoxLayout, QWidget
+    w = QWidget()
+    v = QVBoxLayout(w); v.setContentsMargins(0, 0, 0, 0); v.setSpacing(12)
+    v.addWidget(_view(app, CHECK_JS, data_check(app)), 1)
+    notes = app.check_page(parts="notes")
+    if notes is not None:
+        v.addWidget(notes)
+    return w
+
+
+def dyn_page(app):
+    """다이나믹 개요 — `overview.dyn_page` 자리."""
+    app._ov_cards = {}
+    return _view(app, DYN_JS, data_dyn(app))
+
+
+# ── HTML · CSS · JS ──────────────────────────────────────────────
+HEAD = r"""<!doctype html><html><head><meta charset="utf-8">
+<script src="echarts.min.js"></script>
+<style>
+:root{--r:18px}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:var(--bg);color:var(--text);overflow-x:hidden}
+.wrap{display:grid;grid-template-columns:61fr 39fr;gap:18px;min-height:100vh;padding:2px 2px 4px}
+.wrap.snap,.wrap.dyn{grid-template-rows:auto auto minmax(280px,1fr)}
+.wrap.half{grid-template-columns:1fr 1fr;align-content:start}
+.kpis{grid-column:1/3;display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px 20px;
+      transition:transform .18s ease,box-shadow .18s ease;opacity:0;transform:translateY(10px);
+      animation:rise .5s cubic-bezier(.2,.8,.2,1) forwards;min-width:0}
+.card.click{cursor:pointer}
+.card.click:hover{transform:translateY(-3px);box-shadow:0 14px 34px rgba(16,24,40,.10)}
+@keyframes rise{to{opacity:1;transform:none}}
+.kpi .t{font-size:13px;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
+.kpi .ic{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;font-weight:800;background:var(--soft)}
+.kpi .v{font-size:30px;font-weight:750;margin-top:6px;letter-spacing:-.5px}
+.kpi .n{font-size:12.5px;color:var(--muted);margin-top:2px}
+.kpi.warn .ic{background:var(--warnbg);color:var(--ambt)} .kpi.ok .ic{background:var(--okbg);color:#1f8a4c}
+.kpi.warn .v{color:var(--ambt)}
+h3{font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px}
+.cnt{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--muted)}
+.cnt.warn{background:var(--warnbg);color:var(--ambt)}
+.sub{font-size:13px;color:var(--muted)}
+.head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;gap:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{color:var(--muted);font-weight:600;text-align:left;padding:6px 8px;border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:7px 8px;border-bottom:1px solid var(--hair);opacity:0;animation:rise .4s ease forwards}
+tr:hover td{background:var(--soft)}
+.tag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700}
+.tag.넘음{background:var(--warnbg);color:var(--ambt)} .tag.도달{background:#ffe3e3;color:#c0392b}
+.tag.근접{background:#fff9db;color:#9a7b00}
+.bar{height:6px;border-radius:3px;background:var(--hair);overflow:hidden;width:90px}
+.bar i{display:block;height:100%;background:var(--amb);width:0;transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{font-size:12px;padding:3px 9px;border-radius:8px;background:var(--soft);color:var(--text);opacity:0;animation:rise .35s ease forwards}
+.empty{display:grid;place-items:center;text-align:center;padding:22px 10px;color:var(--muted);font-size:13px}
+.empty b{display:block;font-size:22px;color:#1f8a4c;margin-bottom:6px}
+.empty .ti{font-size:14px;font-weight:700;color:var(--text);margin-bottom:2px}
+.sum{position:relative;overflow:hidden}
+.sum .big{font-size:20px;font-weight:750;margin-top:12px}
+.sum .lab{font-size:13px;color:var(--muted)}
+#topo{position:absolute;right:-30px;bottom:-30px;width:62%;height:85%;opacity:.9}
+.btn{position:relative;z-index:2;margin-top:14px;display:inline-block;background:var(--accent);color:var(--onacc);
+     border-radius:9px;padding:7px 14px;font-weight:600;font-size:13px;cursor:pointer}
+.link{float:right;margin-top:6px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer}
+.link:hover{color:var(--text)}
+.dark{background:#15171c;border-color:#15171c;color:#f2f2f4}
+.dark .sub{color:rgba(255,255,255,.55)}
+.chart{width:100%;height:calc(100% - 46px);min-height:220px}
+.legend{display:flex;gap:12px;font-size:12px;color:inherit;opacity:.8}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:middle}
+</style></head><body><div class="wrap" id="w"></div>
+"""
+
+COMMON_JS = r"""
+const C=D.c, DK=D.dark;
+const css={bg:C.bg,surface:C.surface,border:C.border,text:C.text,muted:C.muted,accent:C.accent,onacc:C.on_accent,
+  soft:C.accent_soft,hair:C.hair||C.border,amb:D.amb,ambt:DK?'#f5b73b':D.amb_text,
+  warnbg:DK?'rgba(245,163,0,.16)':'#fff3d6',okbg:DK?'rgba(31,138,76,.18)':'#e3f6ea'};
+for(const k in css)document.documentElement.style.setProperty('--'+k,css[k]);
+const W=document.getElementById('w');
+function el(h){const t=document.createElement('template');t.innerHTML=h.trim();return t.content.firstChild}
+function send(m){console.log('unigrid:'+m)}
+function go(key,node){const r=node.getBoundingClientRect();send(`card:${key}:${r.left}:${r.top}:${r.width}:${r.height}`)}
+let delay=0;
+function add(node,key){node.style.animationDelay=(delay+=60)+'ms';if(key){node.classList.add('click');node.onclick=()=>go(key,node)}W.append(node);return node}
+function stop(id){document.getElementById(id).addEventListener('click',e=>e.stopPropagation())}
+const charts=[];addEventListener('resize',()=>charts.forEach(c=>c.resize()));
+function chart(id){const c=echarts.init(document.getElementById(id));charts.push(c);return c}
+
+// 숫자 카드 넷 — [키, 제목, 숫자, 단위, 설명, 경고, 기호, 좋음]
+function kpis(K){const kr=el('<div class="kpis"></div>');W.append(kr);
+  for(const [key,t,v,u,n,warn,ic,ok] of K){
+    const c=el(`<div class="card kpi ${warn?'warn':ok?'ok':''}"><div class="t">${t}<span class="ic">${ic}</span></div>
+      <div class="v"><span class="num" data-v="${v??''}">${v==null?'—':0}</span> <small style="font-size:15px">${v==null?'':u}</small></div>
+      <div class="n">${n}</div></div>`);
+    c.style.animationDelay=(delay+=60)+'ms';if(key){c.classList.add('click');c.onclick=()=>go(key,c)}kr.append(c)}
+  document.querySelectorAll('.num').forEach(s=>{if(s.dataset.v==='')return;const end=+s.dataset.v,t0=performance.now();
+    (function f(t){const k=Math.min(1,(t-t0)/700);s.textContent=Math.round(end*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(f)})(t0)})}
+
+// 넘은 줄 표 — 줄 = [상태, 종류, 대상, 값, 한계, 넘은 양, 비율]
+function violTable(rows,{n=6,kind=true,status=true}={}){
+  const cols=[status&&'상태',kind&&'종류','대상','값','한계','넘은 양 · 여유','넘은 비율'].filter(Boolean);
+  const t=el(`<table><thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody></tbody></table>`);
+  const tb=t.querySelector('tbody'), rmax=Math.max(1e-9,...rows.map(r=>r[6]));
+  rows.slice(0,n).forEach((r,i)=>{const cells=[status&&`<span class="tag ${r[0]}">${r[0]}</span>`,kind&&r[1],r[2],r[3],r[4],r[5],
+      r[0]=='넘음'?`<div class="bar"><i data-w="${100*r[6]/rmax}"></i></div>`:''].filter(x=>x!==false);
+    tb.append(el(`<table><tr>${cells.map(x=>`<td style="animation-delay:${300+i*70}ms">${x}</td>`).join('')}</tr></table>`).querySelector('tr'))});
+  setTimeout(()=>t.querySelectorAll('.bar i').forEach(b=>b.style.width=b.dataset.w+'%'),500);
+  return t}
+function empty(mark,title,note){return `<div class="empty"><div><b>${mark}</b><div class="ti">${title}</div>${note}</div></div>`}
+function chips(items){return `<div class="chips">${items.map((x,i)=>`<span class="chip" style="animation-delay:${400+i*40}ms">${x}</span>`).join('')}</div>`}
+
+// 버스 전압 — 버스 순서대로 점 + 선 · 한계 점선
+function voltChart(id,B){
+  const n=B.names.length, bad=B.vm.map((v,i)=>v>B.hi[i]+1e-9||v<B.lo[i]-1e-9), ch=chart(id);
+  ch.setOption({animationDuration:900,animationEasing:'cubicOut',grid:{left:46,right:14,top:14,bottom:40},
+    tooltip:{trigger:'axis',backgroundColor:'#22252c',borderWidth:0,textStyle:{color:'#fff'},
+      formatter:p=>{const i=p[0].dataIndex;return `<b>${B.kind[i]} ${B.names[i]}</b><br>전압 ${B.vm[i].toFixed(4)} pu<br>한계 ${B.lo[i]} – ${B.hi[i]} pu${bad[i]?'<br><b style="color:'+D.amb+'">넘음</b>':''}`}},
+    xAxis:{type:'category',data:B.names,axisLabel:{color:'rgba(255,255,255,.5)',fontSize:10},axisLine:{lineStyle:{color:'rgba(255,255,255,.2)'}}},
+    yAxis:{type:'value',scale:true,axisLabel:{color:'rgba(255,255,255,.5)',fontSize:10},splitLine:{lineStyle:{color:'rgba(255,255,255,.07)'}}},
+    dataZoom:[{type:'inside'}],
+    series:[
+     {type:'line',data:B.hi,step:'middle',symbol:'none',lineStyle:{type:'dashed',color:'rgba(255,255,255,.35)',width:1},silent:true},
+     {type:'line',data:B.lo,step:'middle',symbol:'none',lineStyle:{type:'dashed',color:'rgba(255,255,255,.35)',width:1},silent:true},
+     {type:'line',data:B.vm,showAllSymbol:true,symbolSize:n>150?0:7,lineStyle:{color:'rgba(255,255,255,.55)',width:1.4},
+      itemStyle:{color:p=>bad[p.dataIndex]?D.amb:(B.kind[p.dataIndex]=='DC'?D.dc:D.ac)},emphasis:{scale:1.8},animationDelay:i=>i*12}]});
+  stop(id)}
+
+// 선로 부하율 — 높은 것부터 가로 막대 · 100 % 점선
+function loadBars(id,rows,n=10){
+  const L=rows.slice(0,n).reverse(), ch=chart(id);
+  ch.setOption({animationDuration:700,animationEasing:'cubicOut',grid:{left:56,right:50,top:6,bottom:18},
+    tooltip:{trigger:'axis',axisPointer:{type:'shadow'},formatter:p=>`선로 ${p[0].name}<br>부하율 ${p[0].value} %`},
+    xAxis:{type:'value',max:v=>Math.ceil(Math.max(140,v.max*1.05)/20)*20,axisLabel:{color:C.muted,fontSize:10,formatter:'{value}%'},splitLine:{lineStyle:{color:css.hair}}},
+    yAxis:{type:'category',data:L.map(r=>r[0]),axisLabel:{color:C.muted,fontSize:11},axisLine:{show:false},axisTick:{show:false}},
+    series:[{type:'bar',data:L.map(r=>({value:r[1],itemStyle:{color:r[1]>100?D.amb:C.accent,borderRadius:[0,5,5,0]}})),
+      barWidth:9,showBackground:true,backgroundStyle:{color:css.hair,borderRadius:5},
+      label:{show:true,position:'right',formatter:'{c}%',color:C.muted,fontSize:11},animationDelay:i=>(L.length-i)*70,
+      markLine:{symbol:'none',silent:true,data:[{xAxis:100}],lineStyle:{color:C.muted,type:'dashed'},label:{formatter:'100%',color:C.muted}}}]});
+  stop(id)}
+
+// 요약 카드 뒤 계통도 — force 배치 · 끌기 · 확대
+function topoChart(id){if(!D.topo)return;const ch=chart(id),col=k=>k=='DC'?'#7fb2e5':k=='AC'?'#ef7f7f':'#b9bec8';
+  ch.setOption({series:[{type:'graph',layout:'force',roam:true,force:{repulsion:38,edgeLength:16,gravity:.12},symbolSize:6,
+    data:D.topo.nodes.map(([lab,k])=>({name:lab,itemStyle:{color:col(k)}})),
+    links:D.topo.edges.map(([a,b,k])=>({source:a,target:b,lineStyle:{color:k=='IC'?'#c9a0ff':(DK?'#4a4f5a':'#cfd4dc'),type:k=='IC'?'dashed':'solid',width:1.2}})),
+    label:{show:false},emphasis:{focus:'adjacency',label:{show:true,fontSize:10,color:C.text}}}]});stop(id)}
+function parts(){return [`AC ${D.n_ac}`].concat(D.n_dc?[`DC ${D.n_dc}`]:[]).concat(D.n_icn?[`IC ${D.n_icn}`]:[]).join(' · ')}
+"""
+
+# ── 스냅샷 결과 개요 ──
+SNAP_JS = r"""
+W.classList.add('snap');
+const ndev=D.n_gen_lim+D.n_ic_lim, nviol=D.n_v+D.n_l;
+kpis([
+ ['conv','① 수렴',D.iters,D.iters?'회':'—',D.mis!=null?`불평형 ${D.mis.toExponential(1)}`:'반복 기록 없음',!D.conv,D.conv?'✓':'!',D.conv],
+ ['kvolt','② 버스 전압',D.n_v,'곳',`넘음 · 근접 ${D.n_near}`,D.n_v>0,'↕',D.n_v==0&&D.n_near==0],
+ ['kload','③ 열 용량',D.top?D.n_l:null,D.top?'곳':'—',D.top?`넘음 · 최대 ${D.top[0].toFixed(0)} %`:'선로 정격이 안 적힘',D.n_l>0,'≡',!!D.top&&D.n_l==0],
+ ['kdev','④ 설비 한계',ndev,'대',D.n_ic?`발전기 ${D.n_gen_lim} · 변환기 ${D.n_ic_lim}/${D.n_ic}`:`발전기 ${D.n_gen_lim}`,ndev>0,'⚙',ndev==0]]);
+
+const tc=add(el(`<div class="card"><div class="head"><h3>살펴볼 곳</h3>
+  <span class="sub">넘음 ${nviol} · 한계 도달 ${D.n_reach} · 근접 ${D.n_near} — 줄을 누르면 전부</span></div></div>`),'viol');
+if(D.work.length){tc.append(violTable(D.work));
+  if(D.work.length>6)tc.append(el(`<div class="sub" style="margin-top:8px">+ ${D.work.length-6}건 더 — 누르면 전부 보입니다</div>`))}
+else tc.insertAdjacentHTML('beforeend',empty('✓','살펴볼 곳이 없습니다','한계를 넘거나 가까운 곳이 없습니다'));
+
+const r0=D.work.find(r=>r[0]=='넘음');
+add(el(`<div class="card sum"><div id="topo"></div><div style="position:relative;z-index:1">
+  <div style="font-size:19px;font-weight:750">${nviol?nviol+'건 위반':'위반 없음'}</div>
+  <div class="lab">${nviol?'한계를 넘은 곳 · 가장 큰 것부터':'모든 버스 · 선로가 한계 안'}</div>
+  ${r0?`<div class="big">${r0[2]} <span style="color:var(--ambt)">${r0[3]}</span></div><div class="lab">가장 많이 넘은 ${r0[1]=='선로'?'선로':'버스 전압'}</div>`
+     :D.top?`<div class="big">${D.top[1]} ${D.top[0].toFixed(0)} %</div><div class="lab">가장 무거운 선로</div>`:''}
+  <div class="big" style="font-size:18px">${parts()}</div><div class="lab">계통 구성</div>
+  <span class="btn">계통도 보기 ↗</span></div></div>`),'topo');
+
+add(el(`<div class="card dark"><div class="head"><h3>버스 전압</h3>
+  <span class="sub">${D.vmin_all.toFixed(3)} – ${D.vmax_all.toFixed(3)} pu · 휠로 확대 · 점에 올리면 값</span></div><div id="volt" class="chart"></div></div>`),'volt');
+add(el(`<div class="card"><div class="head"><h3>선로 부하율</h3>
+  <span class="sub">${D.n_l?`<b style="color:var(--ambt)">${D.n_l}곳</b> 이 100 % 넘음 · 높은 것부터`:'100 % 넘은 선로 없음 · 높은 것부터'}</span></div>
+  <div id="load" class="chart"></div></div>`),'load');
+voltChart('volt',D.bus);loadBars('load',D.loads);topoChart('topo');
+"""
+
+# ── 점검 ──
+CHECK_JS = r"""
+W.classList.add('half');
+const V=D.vrows, Lr=D.lrows;
+kpis([
+ [null,'전압 위반',V.length,'곳',V.length?`최대 ${V[0][5]} pu`:`근접 ${D.near_v.length}`,V.length>0,'↕',!V.length],
+ [null,'과부하 선로',D.top?Lr.length:null,D.top?'곳':'—',D.top?`최대 ${D.top[0].toFixed(0)} %`:'선로 정격이 안 적힘',Lr.length>0,'≡',!!D.top&&!Lr.length],
+ [null,'변환기 한계',D.n_ic_lim,'대',D.n_ic?`변환기 ${D.n_ic}대 중`:'변환기 없음',D.n_ic_lim>0,'⇄',D.n_ic>0&&D.n_ic_lim==0],
+ [null,'발전기 한계',D.n_gen_lim,'대','출력 한계에 닿은 발전기',D.n_gen_lim>0,'⚙',D.n_gen_lim==0]]);
+
+function section(title,n){return add(el(`<div class="card"><div class="head"><h3>${title}<span class="cnt ${n?'warn':''}">${n}</span></h3></div></div>`))}
+function rowsOrEmpty(c,rows,near,nearNote,title,note){
+  if(!rows.length&&!near.length){c.insertAdjacentHTML('beforeend',empty('✓',title,note));return}
+  if(rows.length)c.append(violTable(rows,{n:99,kind:false,status:false}));
+  else c.insertAdjacentHTML('beforeend',`<div class="sub" style="font-weight:700">✓ ${title}</div>`);
+  if(near.length)c.insertAdjacentHTML('beforeend',`<div class="sub" style="margin-top:12px;font-weight:700">근접 ${near.length}곳 · ${nearNote}</div>${chips(near)}`)}
+
+rowsOrEmpty(section('전압 위반',V.length),V,D.near_v.map(r=>`${r[0]}  ${r[1]}`),`한계까지 ${D.near_pu} pu 안`,
+  '전압이 모두 한계 안입니다','한계를 넘거나 한계에 가까운 버스가 없습니다');
+add(el(`<div class="card dark"><div class="head"><h3>버스 전압</h3><span class="sub">${D.vmin_all.toFixed(3)} – ${D.vmax_all.toFixed(3)} pu · 휠로 확대</span></div>
+  <div id="volt" class="chart" style="height:260px"></div></div>`));
+if(D.top){
+  rowsOrEmpty(section('과부하 선로',Lr.length),Lr,D.near_l.map(r=>`${r[0]}  ${r[1].toFixed(0)} %`),`부하율 ${D.near_load} % 이상`,
+    '과부하 선로가 없습니다',`가장 무거운 선로 ${D.top[1]} 가 ${D.top[0].toFixed(0)} % 입니다`);
+  add(el(`<div class="card"><div class="head"><h3>선로 부하율</h3><span class="sub">높은 것부터 · 점선 = 100 %</span></div>
+    <div id="load" class="chart" style="height:260px"></div></div>`));
+}else{const c=section('과부하 선로',0);c.style.gridColumn='1/3';
+  c.insertAdjacentHTML('beforeend',empty('—','부하율을 잴 수 없습니다','선로에 정격(용량)이 안 적혀 있습니다 — 계통 데이터의 rateA 열에 넣으면 판정합니다'))}
+for(const nm of ['변환기 한계','발전기 한계']){const [cols,rows]=D.dev[nm];const c=section(nm,rows.length);
+  if(rows.length)c.insertAdjacentHTML('beforeend',`<table><thead><tr>${cols.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${
+    rows.map((r,i)=>`<tr>${r.map(x=>`<td style="animation-delay:${300+i*60}ms">${x}</td>`).join('')}</tr>`).join('')}</tbody></table>`);
+  else c.insertAdjacentHTML('beforeend',`<div class="sub"><span style="color:#1f8a4c">✓</span>&nbsp; 한계에 닿은 ${nm=='변환기 한계'?'변환기':'발전기'}가 없습니다</div>`)}
+voltChart('volt',D.bus);if(D.top)loadBars('load',D.loads,8);
+"""
+
+# ── 다이나믹 개요 ──
+DYN_JS = r"""
+W.classList.add('dyn');
+const N=D.n_t, H=[...Array(N).keys()].map(k=>`${k+1} H`);
+kpis([
+ [null,'① 수렴',N,'시각',D.conv?'모두 수렴':'수렴 못 한 시각 있음',!D.conv,D.conv?'✓':'!',D.conv],
+ [null,'② 버스 전압',D.hours_v.length,'시간',D.wv?`최대 ${D.wv[2]>=0?'+':''}${D.wv[2].toFixed(3)} · ${D.wv[0]+1} H`:'넘은 시각 없음',D.hours_v.length>0,'↕',!D.hours_v.length],
+ [null,'③ 열 용량',D.rated?D.hours_l.length:null,D.rated?'시간':'—',D.rated?(D.wl?`최대 ${D.wl[2].toFixed(0)} % · ${D.wl[0]+1} H`:'넘은 시각 없음'):'선로 정격이 안 적힘',D.hours_l.length>0,'≡',D.rated&&!D.hours_l.length],
+ [null,'④ 설비 한계',D.hours_d.length,'시간','한계에 닿은 시각',D.hours_d.length>0,'⚙',!D.hours_d.length]]);
+
+// 시간대별 위반 — ECharts heatmap · 칸을 누르면 그 시각의 개요로
+const hc=add(el(`<div class="card"><div class="head"><h3>시간대별 위반<span class="cnt ${D.n_keys?'warn':''}">${D.n_keys}</span></h3>
+  <span class="sub">칸이 진할수록 많이 넘음 · 누르면 그 시각으로</span></div></div>`));
+if(D.n_keys){const hgt=34+26*D.heat_keys.length;
+  hc.insertAdjacentHTML('beforeend',`<div id="heat" style="width:100%;height:${hgt}px"></div>`+
+    (D.n_keys>D.heat_keys.length?`<div class="sub" style="margin-top:4px">+ ${D.n_keys-D.heat_keys.length}곳 더 — 많이 넘은 순으로 ${D.heat_keys.length}곳만 보입니다</div>`:''));
+  const Y=D.heat_keys.map(k=>k[1]+(k[0]=='선로'?'  선로':'')), pts=[];
+  D.heat.forEach((row,r)=>row.forEach((cell,k)=>pts.push({value:[k,r,cell?cell[0]:0],cell,
+    itemStyle:{color:cell?`rgba(245,163,0,${Math.min(1,.30+cell[0]*2.2)})`:css.hair,borderRadius:4,borderColor:C.surface,borderWidth:2}})));
+  const hm=chart('heat');
+  hm.setOption({grid:{left:120,right:6,top:22,bottom:4},animationDuration:600,
+    tooltip:{formatter:p=>`${Y[p.value[1]]} · ${p.value[0]+1} H<br>${p.data.cell?p.data.cell[1]+'  ('+p.data.cell[2]+')':'한계 안'}<br><span style="opacity:.6">누르면 이 시각의 개요로</span>`},
+    xAxis:{type:'category',data:H,position:'top',axisLabel:{color:C.muted,fontSize:10},axisLine:{show:false},axisTick:{show:false},splitArea:{show:false}},
+    yAxis:{type:'category',data:Y,inverse:true,axisLabel:{color:C.text,fontSize:12},axisLine:{show:false},axisTick:{show:false}},
+    series:[{type:'heatmap',data:pts,animationDelay:i=>(i%N)*15,
+      markArea:D.t_bad!=null?{silent:true,itemStyle:{color:'rgba(245,163,0,.10)'},data:[[{xAxis:H[D.t_bad]},{xAxis:H[D.t_bad]}]]}:undefined}]});
+  hm.on('click',p=>send('time:'+p.value[0]));stop('heat')}
+else hc.insertAdjacentHTML('beforeend',empty('✓',`${N}개 시각 모두 한계 안입니다`,'전압 · 선로 용량을 넘은 시각이 없습니다'));
+
+// 가장 나쁜 시각
+const nh=new Set(D.hours_v.concat(D.hours_l)).size, b=D.bad_row;
+add(el(`<div class="card sum"><div id="topo"></div><div style="position:relative;z-index:1">
+  ${D.t_bad!=null?`<div style="font-size:19px;font-weight:750">${D.t_bad+1} H 가 가장 나쁨</div>
+    <div class="lab">위반 ${D.count[D.t_bad]}건 — 전압 ${D.bad_nv} · 선로 ${D.bad_nl}</div>
+    <div class="big">${b[1]} <span style="color:var(--ambt)">${b[2]}</span></div><div class="lab">그 시각에 가장 많이 넘은 ${b[0]=='선로'?'선로':'버스 전압'}</div>`
+   :`<div style="font-size:19px;font-weight:750">위반 없음</div><div class="lab">${N}개 시각 모두 한계 안</div>`}
+  <div class="big" style="font-size:18px">${nh} / ${N} 시각</div><div class="lab">위반이 있는 시각</div>
+  ${D.t_bad!=null?'<span class="btn" id="gobad">그 시각 개요 보기 →</span>':''}</div></div>`));
+if(D.t_bad!=null)document.getElementById('gobad').onclick=()=>send('time:'+D.t_bad);
+
+// 시간대별 버스 전압 범위 — 가장 낮은 ~ 가장 높은 버스 사이 띠 · 넘은 버스 = 주황 점
+add(el(`<div class="card dark"><div class="head"><h3>시간대별 버스 전압 범위</h3>
+  <span class="legend"><span><i style="background:${D.amb}"></i>한계를 넘은 버스</span></span></div>
+  <div class="sub" style="margin:-4px 0 4px">그 시각의 가장 높은 버스와 가장 낮은 버스 사이 · 누르면 그 시각으로</div>
+  <div id="env" class="chart" style="height:calc(100% - 66px)"></div></div>`));
+const env=chart('env'), dots=[];D.over.forEach((a,k)=>a.forEach(v=>dots.push([k,v])));
+const ml=[];if(D.hi!=null)ml.push({yAxis:D.hi,label:{formatter:'상한'}});if(D.lo!=null)ml.push({yAxis:D.lo,label:{formatter:'하한'}});
+env.setOption({animationDuration:900,grid:{left:46,right:30,top:10,bottom:26},
+  tooltip:{trigger:'axis',backgroundColor:'#22252c',borderWidth:0,textStyle:{color:'#fff'},
+    formatter:p=>{const k=p[0].dataIndex;return `<b>${k+1} H</b><br>${D.vmin[k].toFixed(4)} – ${D.vmax[k].toFixed(4)} pu<br><span style="opacity:.6">누르면 이 시각의 개요로</span>`}},
+  xAxis:{type:'category',data:H,boundaryGap:false,axisLabel:{color:'rgba(255,255,255,.5)',fontSize:10},axisLine:{lineStyle:{color:'rgba(255,255,255,.2)'}}},
+  yAxis:{type:'value',scale:true,axisLabel:{color:'rgba(255,255,255,.5)',fontSize:10},splitLine:{lineStyle:{color:'rgba(255,255,255,.07)'}}},
+  series:[
+   {type:'line',data:D.vmin,stack:'b',symbol:'none',lineStyle:{color:'rgba(255,255,255,.75)',width:1.4},
+    markLine:ml.length?{symbol:'none',silent:true,lineStyle:{type:'dashed',color:'rgba(255,255,255,.4)'},label:{color:'rgba(255,255,255,.5)',fontSize:10},data:ml}:undefined},
+   {type:'line',data:D.vmax.map((v,k)=>v-D.vmin[k]),stack:'b',symbol:'none',lineStyle:{color:'rgba(255,255,255,.75)',width:1.4},
+    areaStyle:{color:'rgba(255,255,255,.16)'},tooltip:{show:false}},
+   {type:'scatter',data:dots,symbolSize:8,itemStyle:{color:D.amb,shadowBlur:8,shadowColor:D.amb},z:5}]});
+env.getZr().on('click',e=>{const p=env.convertFromPixel({seriesIndex:0},[e.offsetX,e.offsetY]);if(p&&p[0]>=0&&p[0]<N)send('time:'+Math.round(p[0]))});stop('env');
+
+// 시간대별 최대 부하율 — 시각마다 가장 무거운 선로 하나
+add(el(`<div class="card"><div class="head"><h3>시간대별 최대 부하율</h3></div>
+  <div class="sub" style="margin:-4px 0 4px">${D.hours_l.length?`<b style="color:var(--ambt)">${D.hours_l.length}시간</b> 이 100 % 넘음`:'100 % 넘은 시각 없음'} · 시각마다 가장 무거운 선로</div>
+  <div id="hours" class="chart" style="height:calc(100% - 90px)"></div><span class="link" id="det">그래프 · 표 자세히 →</span></div>`));
+document.getElementById('det').onclick=()=>send('details');
+if(D.rated){const hb=chart('hours');
+  hb.setOption({animationDuration:700,grid:{left:44,right:10,top:10,bottom:24},
+    tooltip:{trigger:'axis',axisPointer:{type:'shadow'},formatter:p=>{const k=p[0].dataIndex,v=D.tops[k];return `<b>${k+1} H</b><br>${v!=null?D.top_names[k]+'  '+v.toFixed(0)+' %':'정격 없음'}<br><span style="opacity:.6">누르면 이 시각의 개요로</span>`}},
+    xAxis:{type:'category',data:H,axisLabel:{color:C.muted,fontSize:10},axisTick:{show:false},axisLine:{lineStyle:{color:css.hair}}},
+    yAxis:{type:'value',max:v=>Math.ceil(Math.max(120,v.max*1.08)/50)*50,axisLabel:{color:C.muted,fontSize:10,formatter:'{value}%'},splitLine:{lineStyle:{color:css.hair}}},
+    series:[{type:'bar',data:D.tops.map(v=>({value:v,itemStyle:{color:v>100?D.amb:C.accent,borderRadius:[4,4,0,0]}})),barMaxWidth:18,
+      animationDelay:i=>i*35,markLine:{symbol:'none',silent:true,data:[{yAxis:100}],lineStyle:{color:C.muted,type:'dashed'},label:{formatter:'100%',color:C.muted,position:'insideEndTop'}}}]});
+  hb.on('click',p=>send('time:'+p.dataIndex));stop('hours')}
+else document.getElementById('hours').outerHTML=empty('—','부하율을 잴 수 없습니다','선로에 정격(용량)이 안 적혀 있습니다 — 계통 데이터의 rateA 열에 넣으면 그려집니다');
+topoChart('topo');
+"""

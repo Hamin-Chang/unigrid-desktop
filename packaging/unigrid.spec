@@ -60,14 +60,17 @@ for _n in EXAMPLES:
 #    배포하는 문서에 조건과 저작권 고지를 넣으라고 요구한다(3.26·23.3·205–210행).
 #    「정보」 창의 [사용 조건 보기] 가 이 파일을 연다.
 datas.append((str(REPO / "EULA.txt"), "."))
+# 웹 화면의 그래프 라이브러리 (ECharts · Apache 2.0) — `web_overview.WEB` = 모듈 옆 `web/`
+datas.append((str(REPO / "src" / "web" / "echarts.min.js"), "web"))
 
 # ── 뺄 것 ───────────────────────────────────────────────────────
-# 앱이 실제로 쓰는 Qt 는 QtCore·QtGui·QtWidgets·QtCharts 넷뿐이다(전수 확인).
+# 앱이 실제로 쓰는 Qt 는 QtCore·QtGui·QtWidgets·QtCharts + QtWebEngine(웹 화면 · 2026-11-28)이다.
 # 나머지를 빼지 않으면 PySide6 가 통째로 들어와 설치본이 몇 배가 된다.
 # ⚠️ 여기 적은 이름을 늘릴 때는 **빼고 나서 앱을 실제로 켜 보고** 정한다.
 excludes = [
-    "PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", "PySide6.QtWebEngineQuick",
-    "PySide6.QtWebChannel", "PySide6.QtWebSockets",
+    # (QtWebEngineCore · QtWebEngineWidgets · QtWebChannel 은 2026-11-28 부터 쓴다 — 결과 개요 · 점검 ·
+    #  다이나믹 개요가 웹 화면(`src/web_overview.py`)이다. 빼면 그 화면이 안 뜬다.)
+    "PySide6.QtWebEngineQuick", "PySide6.QtWebSockets",
     "PySide6.Qt3DCore", "PySide6.Qt3DRender", "PySide6.Qt3DInput",
     "PySide6.Qt3DLogic", "PySide6.Qt3DAnimation", "PySide6.Qt3DExtras",
     "PySide6.QtMultimedia", "PySide6.QtMultimediaWidgets",
