@@ -26,7 +26,9 @@ UI = Path(__file__).resolve().parent / "web" / "ui.html"
 WEB_OWNED = ("overview", "details", "dynamic", "dynamic-details", "check")
 # 화면 내용을 **앱이 만들어** 넘기는 화면 (2단계 · 2026-11-29). 누른 것은 앱의 기존 함수를 부르고,
 # 앱이 다시 그릴 때(`rebuild`) 새 내용을 넘긴다 — 계산 · 규칙은 앱 코드 그대로다.
-SERVER = ("compare", "curve", "scenario")
+SERVER = ("compare", "curve", "scenario", "data")
+# ponytail: 계통 데이터 표는 칸을 전부 넘긴다 — 줄 × 열이 이보다 크면 Qt 표로 둔다. 큰 표까지 쓰려면 보이는 줄만 넘긴다.
+MAX_GRID_CELLS = 40000
 # ponytail: 모든 시각의 값을 한 번에 만든다 — 버스 × 시각이 이보다 크면 웹 화면을 안 쓰고 Qt 화면으로 둔다.
 #           큰 계통까지 쓰려면 시각마다 필요할 때 만들어 넣는다.
 MAX_BUS_HOURS = 20000
@@ -58,8 +60,11 @@ def route_of(app):
     tab = M._tab_base(getattr(app, "table_tab", ""))
     if tab == "점검":
         return "check"
-    if tab == "계통 데이터":
-        return None
+    if tab == "계통 데이터":           # 표는 웹 · ⚙ AC 조정 · ⚙ 부하 판은 아직 Qt
+        if getattr(app, "base_case", None) is None or app.grid_key in (M.ADJ.KEY, M.LOAD_KEY):
+            return None
+        arr = M.SC._values(app.base_case, app.grid_key)
+        return "data" if arr.size <= MAX_GRID_CELLS else None
     on = getattr(app, "overview_on", True)
     if app.mode == "스냅샷":
         return "overview" if on else "details"
@@ -110,19 +115,6 @@ def payload(app):
         aser=[WO.chart_data("aser", sol, 0, r) for r in range(nb)],
         freq=WO.chart_data("freq", sol), topo=WO.data_topo(sol),
         lim=charts.LIMIT_GRAY, ac=charts.AC_RED, dc=charts.DC_BLUE)
-    import scenario as SC
-    grids = []
-    base = getattr(app, "base_case", None)
-    for key, label in (M.GRID_TABLES if base is not None else []):
-        arr = SC._values(base, key)
-        if not (arr.size and arr.ndim == 2) or np.all(np.isnan(arr)):
-            continue
-        heads = M.GRID_HEADERS.get(key, [])
-        sc = M.GRID_SCALES.get(key, {})
-        ncol = min(arr.shape[1], len(heads)) if heads else arr.shape[1]
-        grids.append(dict(label=label, heads=[heads[j] if j < len(heads) else f"{j + 1}열" for j in range(ncol)],
-                          rows=[["" if v != v else f"{v * sc.get(j, 1.0):.6g}" for j, v in enumerate(r[:ncol])] for r in arr]))
-    det["grids"] = grids
     res = {}
     for tname, kind in (("AC 결과", "AC"), ("DC 결과", "DC"), ("선로 조류", "Branch")):
         cols = sol.cols(kind)
@@ -202,9 +194,99 @@ def _scen_block(app):
     return dict(type="scen", count=len(items), rows=rows)
 
 
+def bar_model(app):
+    """바꾼 것 띠 — 무엇을 바꿨는지 + [이 조건으로 계산] · [되돌리기] · [원본으로] (`app.change_bar` 와 같은 내용)."""
+    M = sys.modules[type(app).__module__]
+    SC = M.SC
+    if not app.changes and not app.applied:
+        return None
+    pending = bool(app.changes)
+    b = dict(pending=pending, tag=f"바꾼 것 {len(app.changes)}건" if pending else "지금 조건",
+             what=SC.describe(app.changes if pending else app.applied), buttons=[])
+    if pending:
+        if app.task == "PV·QV 곡선":
+            b["wait"], b["calm"] = "곡선은 이 조건으로 그립니다", True
+        else:
+            b["wait"] = f"아직 계산 안 함 — 지금 화면은 「{'원본' if not app.applied else SC.describe(app.applied)}」 결과입니다"
+        if app.base_case is not None:
+            try:
+                msg = SC.splits(app.base_case, app.applied + app.changes)
+            except Exception:
+                msg = None
+            if msg:
+                b["warn"], b["warn_tip"] = "계통이 쪼개집니다", msg
+        if app.task != "PV·QV 곡선":
+            b["buttons"].append(dict(text="▶  이 조건으로 계산", act="bar_run", primary=True))
+        b["buttons"].append(dict(text="↩ 되돌리기", act="bar_undo", tip="아직 계산 안 한 것만 물립니다."))
+    if app.applied:
+        b["buttons"].append(dict(text="⟲ 원본으로", act="bar_home", tip="파일을 열었을 때의 계통으로 돌아갑니다."))
+    return b
+
+
+def _grid_model(app):
+    """계통 데이터 표 — 밑에 깔린 Qt 표(`app._grid_tb` · `_grid_frozen`)의 칸을 그대로 읽어 온다.
+
+    칸을 고치면 그 Qt 칸에 글자를 넣는다(`_act` 의 grid_edit) → 앱의 `grid_edited` 가 규칙을 검사하고 바꾼 목록에 얹는다.
+    고칠 수 있는 칸 · 경고 색 · 켜고 끄기는 전부 앱이 정한 그대로다.
+    """
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QColor
+    M = sys.modules[type(app).__module__]
+    c = app.c
+    tiles = []
+    for key, label in M.GRID_TABLES:
+        arr = M.SC._values(app.base_case, key)
+        if arr.size and arr.ndim == 2 and not np.all(np.isnan(arr)):
+            tiles.append(dict(key=key, label=label, n=int(arr.shape[0]), on=key == app.grid_key))
+    ctl = [dict(type="button", text=f"⚙ AC 조정 {M.ADJ.count(app)}", act="grid_table", value=M.ADJ.KEY)]
+    if app.has_load():
+        ctl.append(dict(type="button", text=f"⚙ 부하 ×{getattr(app, '_load_pending', 1.0):.2f}", act="grid_table", value=M.LOAD_KEY))
+    ctl += [dict(type="text", label="", value=app.grid_find or "", placeholder="버스 번호로 찾기 — 예: 38 39 40 (비우면 전부)",
+                 act="grid_find", w=280), dict(type="space"), dict(type="button", text="열 선택", act="grid_cols")]
+    tb, left = getattr(app, "_grid_tb", None), getattr(app, "_grid_frozen", None)
+    P = dict(tiles=tiles, controls=ctl, variant=app.grid_key,
+             hint="여기서 바꿔도 바로 풀지 않습니다 — 위의 [이 조건으로 계산] 을 눌러야 풉니다")
+    if tb is None:
+        P["blocks"] = [dict(type="empty", title="보여 줄 표가 없습니다", text="")]
+        return P
+    warn, muted = QColor(c["warn"]).name(), QColor(c["muted"]).name()
+
+    def cell(it):
+        if it is None:
+            return ["", 0]
+        fg = it.foreground().color().name()
+        f = (1 if it.flags() & Qt.ItemIsEditable else 0) | (2 if fg == warn else 0) | (4 if fg == muted else 0)
+        tip = it.toolTip()
+        return [it.text(), f, tip] if tip.startswith("⚠️") else [it.text(), f]
+    heads, rows = [], []
+    lcols = left.columnCount() if left is not None else 0
+    sw_col = lcols == 2 or (left is None and getattr(app, "_grid_lead", 0) == 1)
+    if left is not None:
+        heads += [left.horizontalHeaderItem(j).text() for j in range(lcols)]
+    heads += [tb.horizontalHeaderItem(j).text() for j in range(tb.columnCount())]
+    for at in range(tb.rowCount()):
+        row = []
+        host = left if left is not None else tb
+        if sw_col:
+            b = host.cellWidget(at, 0)
+            row.append(["켜짐" if (b is not None and b.text() == "켜짐") else "꺼짐", 8])     # 8 = 켜고 끄는 단추
+        if left is not None:
+            row.append(cell(left.item(at, lcols - 1)))
+        for k in range(1 if (left is None and sw_col) else 0, tb.columnCount()):
+            row.append(cell(tb.item(at, k)))
+        rows.append(row)
+    # 웹 열 번호 → Qt 본문 표(`_grid_tb`)의 열 번호 (고칠 때 쓴다). 왼쪽 고정 표의 열은 -1.
+    kmap = ([-1] * lcols if left is not None else ([-1] if sw_col else [])) + \
+        list(range(1 if (left is None and sw_col) else 0, tb.columnCount()))
+    P["blocks"] = [dict(type="grid", heads=heads, rows=rows, kmap=kmap, sticky=lcols if left is not None else (1 if sw_col else 0))]
+    return P
+
+
 def page_model(app, route):
     M = sys.modules[type(app).__module__]
     c = app.c
+    if route == "data":
+        return _grid_model(app)
     if route == "scenario":
         if len(app.book.items) < 2:
             return dict(blocks=[dict(type="steps", title="아직 비교할 시나리오가 없습니다",
@@ -331,6 +413,48 @@ def _act(app, name, value, rect):
         i, on = value.split("|")
         app.toggle_overlay(int(i), on == "1")
         app.rebuild()
+    elif name == "grid_table":
+        app.set_grid_table(value)
+    elif name == "grid_find":
+        app.set_find(value)
+    elif name == "grid_cols":
+        app.pick_grid_columns()
+    elif name == "grid_flip":
+        rows = getattr(app, "_grid_rows", [])
+        if value.isdigit() and int(value) < len(rows):
+            app.flip_row(rows[int(value)])
+    elif name == "grid_edit":               # 값 = 화면 줄|Qt 표 열|새 글자 — 밑의 Qt 칸에 넣으면 앱이 규칙을 검사한다
+        at, k, txt = value.split("|", 2)
+        tb = getattr(app, "_grid_tb", None)
+        it = tb.item(int(at), int(k)) if tb is not None else None
+        if it is not None and it.text() != txt:
+            it.setText(txt)
+    elif name in ("bar_run", "bar_undo", "bar_home"):
+        dict(bar_run=app.run_changes, bar_undo=app.undo_changes, bar_home=app.reset_to_base)[name]()
+    elif name.startswith("topo_"):
+        import topology as T
+        sol = app.sol
+        nm = str(sol.case_name)
+        pkey = lambda lay: nm if lay == "layered" else f"{nm}|퍼짐"
+        if name == "topo_layout":
+            T.LAYOUT = value
+        elif name == "topo_move":
+            lay, js_pos = value.split("|", 1)
+            g = T.build_graph(sol)
+            T.save_places(pkey(lay), {k: xy for k, xy in zip(g.keys, json.loads(js_pos))})
+        elif name == "topo_reset":
+            T.clear_places(pkey(value))
+        elif name == "topo_bus":
+            app.show_bus_profile(T.build_graph(sol), int(value))
+        elif name == "topo_edge":
+            g = T.build_graph(sol)
+            if g.edges[int(value)][2] in ("AC", "변압기", "DC"):
+                app.show_line_profile(g, int(value))
+        if name in ("topo_move", "topo_reset", "topo_layout"):      # 들고 있는 값의 계통도 자리를 맞춘다
+            topo = WO._clean(WO.data_topo(sol))
+            app._webui_payload["det"]["topo"] = topo
+            if name == "topo_reset":
+                app._webui.page().runJavaScript("window.__topo(" + json.dumps(topo, ensure_ascii=False) + ")")
     elif name == "method":
         if value != (getattr(app, "solver", "nr") or "nr") and getattr(app, "_last_path", None):
             app._start_solve(app._last_path, getattr(app, "_case_for_solver", None), value)
@@ -349,7 +473,7 @@ def _on_msg(app, part):
                 QTimer.singleShot(0, lambda k=int(part[2]): app.set_time(k))
             return
         apply_state(app, part[1], int(part[2]), int(part[3]))
-        app._webui_state = dict(route=part[1], hour=int(part[2]), bus=int(part[3]), dark=bool(app.dark))
+        app._webui_state = dict(route=part[1], hour=int(part[2]), bus=int(part[3]), dark=bool(app.dark), bar=bar_model(app))
     elif cmd == "act":
         from urllib.parse import unquote
         name, value, rect = part[1], unquote(part[2]) if len(part) > 2 else "", part[3] if len(part) > 3 else ""
@@ -426,7 +550,8 @@ def sync(app):
         app._webui_sol = app.sol
         app._webui_payload = payload(app)
         app._webui_sent = False
-    app._webui_state = dict(route=route, hour=int(app.t), bus=int(getattr(app, "bus_row", 0)), dark=bool(app.dark))
+    app._webui_state = dict(route=route, hour=int(app.t), bus=int(getattr(app, "bus_row", 0)), dark=bool(app.dark),
+                            bar=bar_model(app))
     if route in SERVER:
         app._webui_state["page"] = WO._clean(page_model(app, route))
     _push(app)

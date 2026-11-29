@@ -4040,7 +4040,7 @@ class Proto(QMainWindow):
         focus = self.sol is not None and _tab_base(getattr(self, "table_tab", "")) in self.TABLE_FIRST
         # 웹 화면이 창 전체를 덮는 화면이면 밑에 Qt 화면을 또 그리지 않는다 (판 2.4 · `web_ui`)
         import web_ui
-        if web_ui.enabled() and web_ui.route_of(self) is not None:
+        if web_ui.enabled() and web_ui.route_of(self) not in (None, "data"):     # 계통 데이터는 밑의 Qt 표를 웹이 읽고 고친다
             return w
         # 2026-11-15 — 점검이 숫자 표만 있어 휑했다(사용자: 「숫자만 있고 … 너무 휑해 보여서」).
         # 개요와 같은 꼴(숫자 카드 · 넘은 비율 막대 · 전압 그래프 · 부하율 막대)로 따로 그린다.

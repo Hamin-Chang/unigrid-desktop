@@ -113,6 +113,19 @@ td.bad{color:var(--ambt);font-weight:700}
 .sc-name{cursor:pointer;font-weight:500}.sc-name.here{font-weight:700;cursor:default}
 .sc-tag{font-size:11px;background:var(--soft);border-radius:8px;padding:1px 8px;margin-left:7px}
 .sc-x{border:0;background:transparent;color:var(--muted);font-size:12px}
+.cbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:8px 12px 8px 16px;margin-bottom:10px;font-size:13px}
+.cbar.pend{border-color:var(--bad)}
+.ctag{font-weight:800}.cbar.pend .ctag{color:var(--bad)}.cwhat{max-width:44ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cwait{font-size:12px;color:var(--bad)}.cwait.calm{color:var(--muted)}.cwarn{font-size:12px;font-weight:700;color:var(--bad);background:rgba(209,52,47,.10);border-radius:8px;padding:2px 8px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.tile{text-align:left;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:16px;padding:12px 16px}
+.tile small{display:block;font-size:12px;font-weight:700;color:var(--muted)}.tile b{font-size:22px}
+.tile[aria-pressed="true"]{background:var(--text);color:var(--surface);border-color:var(--text)}.tile[aria-pressed="true"] small{color:inherit;opacity:.75}
+table.grid td.ed{cursor:text;color:var(--text)}table.grid td.ed:focus{outline:2px solid var(--amb);outline-offset:-2px;background:var(--surface)}
+table.grid td.mu{color:var(--muted)}table.grid td.wa{color:var(--bad);font-weight:600}
+table.grid td.st,table.grid th.st{position:sticky;background:var(--surface);z-index:1}table.grid th.st{z-index:2}
+.sw{border:0;border-radius:8px;padding:5px 12px;font-size:12.5px;font-weight:700;background:var(--soft);color:var(--muted)}
+.sw.on{background:var(--text);color:var(--surface)}
 /* ── 뜨는 창 (앱에서 카드를 누르면 커지는 것) */
 .modal{position:fixed;inset:0;background:rgba(10,12,16,.45);display:grid;place-items:center;z-index:20;padding:20px}
 .sheet{background:var(--surface);color:var(--text);border-radius:18px;width:min(1100px,100%);max-height:90vh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,.28);animation:pop .28s cubic-bezier(.2,.8,.2,1)}
@@ -169,11 +182,11 @@ td.bad{color:var(--ambt);font-weight:700}
     <button class="back" id="back" aria-label="개요로 돌아가기" hidden>←</button>
     <div class="ttl"><small id="crumb">조류계산</small><h1 id="title">결과 개요</h1></div>
     <div class="grow"></div>
-    <label class="pick" id="p-grid">표 <select id="dtab"></select></label>
     <label class="pick" id="p-bus">버스 <select id="bus"></select></label>
     <div class="pick" id="p-hour"><label for="hour">시간</label><button class="step" id="h-prev" aria-label="앞 시각">◀</button><select id="hour"></select><button class="step" id="h-next" aria-label="다음 시각">▶</button></div>
     <label class="pick" id="p-method">해법 <select id="method"><option value="nr">Newton-Raphson</option><option value="gs">Gauss-Seidel</option></select></label>
   </div>
+  <div id="cbar" hidden></div>
   <div class="view" id="view"><p class="note">결과를 불러오는 중입니다…</p></div>
   <div class="status" id="status"></div>
 </div>
@@ -187,9 +200,9 @@ td.bad{color:var(--ambt);font-weight:700}
 //   사이트    — 옆의 data.json · detail.json · screens.json · scen.json 을 읽는다(앱이 미리 계산한 값).
 const HOST=new URLSearchParams(location.search).has('host'), hostSend=m=>console.log('unigrid:host:'+m);
 const WEB_OWNED=['overview','details','dynamic','dynamic-details','check'];   // 값이 이미 들어 있어 웹이 혼자 그리는 화면
-const SERVER=['compare','curve','scenario'];     // 내용(P)을 앱이 만들어 넘기는 화면 — 사이트는 미리 만든 P 를 읽는다
+const SERVER=['compare','curve','scenario','data'];     // 내용(P)을 앱이 만들어 넘기는 화면 — 사이트는 미리 만든 P 를 읽는다
 let DATA=null, DET=null, JS=null, SCN=null;
-const ST={route:'overview', hour:0, bus:0, gtab:'volt', gsub:0, dtab:0, rtab:'AC 결과', find:'', page:null, ptab:'', pvar:{}};
+const ST={route:'overview', hour:0, bus:0, gtab:'volt', gsub:0, rtab:'AC 결과', find:'', page:null, ptab:'', pvar:{}, bar:null, keep:{}};
 const ROUTES={overview:['조류계산','결과 개요'],details:['조류계산','결과 · 그래프와 표'],dynamic:['조류계산','결과 개요 · 다이나믹'],
   'dynamic-details':['조류계산','결과 · 다이나믹 그래프와 표'],compare:['조류계산','결과 · 비교'],check:['조류계산','점검'],data:['조류계산','계통 데이터'],
   scenario:['해석','시나리오'],curve:['해석','PV·QV 곡선']};
@@ -220,27 +233,38 @@ const topoOf=()=>frame(JS.topo,{topo:DET.topo,t:ST.hour});
 // ── 화면마다
 function render(){
   if(!DATA)return;
-  const r=ST.route, V=$('view'); V.innerHTML='';
+  const r=ST.route, V=$('view'), kp=V.querySelector('[data-keep]');
+  if(kp)ST.keep[kp.dataset.keep]=[kp.scrollLeft,kp.scrollTop];      // 다시 그려도 표가 보던 자리에 있게
+  V.innerHTML=''; barView();
   if(r==='overview')V.append(frame(JS.snap,DATA.snap[ST.hour],'fill'));
   else if(r==='check')V.append(frame(JS.check,DATA.check[ST.hour],'fill'));
   else if(r==='dynamic')V.append(frame(JS.dyn,DATA.dyn,'fill'));
   else if(SERVER.includes(r))serverView(V,pageModel(r));
-  else if(r==='data')gridView(V);
   else detailsView(V,r==='dynamic-details');
   // 제목 줄 · 메뉴 · 상태 줄
   $('crumb').textContent=ROUTES[r][0]; $('title').textContent=ROUTES[r][1]; document.title='UNIGRID 시연 — '+ROUTES[r][1];
   $('back').hidden=!r.endsWith('details');
   $('p-hour').hidden=!(['overview','details','check','dynamic-details'].includes(r)||(SERVER.includes(r)&&pageModel(r).needs_hour))||DATA.n_t<2;
   $('p-bus').hidden=!(r==='dynamic-details'&&ST.gtab!=='freq'&&ST.gtab!=='topo');
-  $('p-grid').hidden=r!=='data'; $('p-method').hidden=['data','curve'].includes(r);
-  $('hour').value=ST.hour; $('bus').value=ST.bus; $('dtab').value=ST.dtab;
+  $('p-method').hidden=['data','curve'].includes(r);
+  $('hour').value=ST.hour; $('bus').value=ST.bus;
   const group=['overview','details','dynamic','dynamic-details','compare'].includes(r);
   for(const b of document.querySelectorAll('.nav')){const on=b.dataset.group?group:b.dataset.go===r; on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')}
   const mode=r.startsWith('dynamic')?'dynamic':r==='compare'?'compare':group?'snapshot':'';
   for(const b of document.querySelectorAll('.mode button'))b.setAttribute('aria-pressed',b.dataset.mode===mode);
   document.querySelector('.mode').hidden=!group;
+  const k2=V.querySelector('[data-keep]'); if(k2&&ST.keep[k2.dataset.keep]){k2.scrollLeft=ST.keep[k2.dataset.keep][0];k2.scrollTop=ST.keep[k2.dataset.keep][1]}
   status();
   if(HOST)hostSend(`state:${ST.route}:${ST.hour}:${ST.bus}`);
+}
+// 바꾼 것 띠 — 조건을 바꿨지만 아직 안 푼 것 · 지금 조건. 앱이 내용을 준다(ST.bar).
+function barView(){
+  const B=ST.bar, e=$('cbar'); e.hidden=!B; if(!B)return;
+  e.className='cbar'+(B.pending?' pend':'');
+  e.innerHTML=`<span class="ctag">${esc(B.tag)}</span><span class="cwhat" title="${esc(B.what)}">${esc(B.what)}</span>${B.wait?`<span class="cwait ${B.calm?'calm':''}">${esc(B.wait)}</span>`:''}${
+    B.warn?`<span class="cwarn" title="${esc(B.warn_tip||'')}">${esc(B.warn)}</span>`:''}<span style="flex:1"></span>${
+    B.buttons.map((b,i)=>`<button class="cbtn ${b.primary?'primary':''}" data-i="${i}" title="${esc(b.tip||'')}" style="min-width:0;padding:7px 14px">${esc(b.text)}</button>`).join('')}`;
+  e.querySelectorAll('button').forEach(b=>b.onclick=()=>act(B.buttons[+b.dataset.i].act,''));
 }
 function status(){
   const s=DATA.snap[ST.hour], n=s.n_v+s.n_l, f=DET.freq&&DET.freq.y?DET.freq.y[ST.hour]:null;
@@ -300,13 +324,6 @@ function colSheet(){
     render(); });
   sheet(`열 선택 — ${name}`,d,{small:true});
 }
-function gridView(V){
-  const g=DET.grids[ST.dtab];
-  V.append(el(`<div class="panel tablepanel"><p class="note">${esc(g.label)} · ${g.rows.length}줄 — 앱에 넣은 입력 값 그대로입니다(읽기 전용). 앱에서는 여기서 값을 고치고 다시 계산합니다.</p>
-    <div class="scroll"><table><thead><tr>${g.heads.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${
-    g.rows.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`));
-}
-
 // ── 뜨는 창
 let lastFocus=null;
 function sheet(title,body,{link,small}={}){
@@ -390,10 +407,17 @@ addEventListener('message',e=>{
   else if(p[0]==='line')line(p[1],p[2]);
   else if(p[0]==='details')go(ST.route.startsWith('dynamic')?'dynamic-details':'details');
   else if(p[0]==='esc')closeSheet();
+  else if(p[0]==='topo'){const T=DET.topo, k=p[1];
+    if(k==='layout'){T.layout=p[2]; if(HOST)act('topo_layout',p[2])}
+    else if(k==='move'){T.layouts[p[2]]=JSON.parse(p.slice(3).join(':')); (T.moved=T.moved||{})[p[2]]=true; if(HOST)act('topo_move',p[2]+'|'+JSON.stringify(T.layouts[p[2]]))}
+    else if(k==='reset'){if(HOST)act('topo_reset',p[2]); else if(TOPO0){T.layouts[p[2]]=JSON.parse(JSON.stringify(TOPO0.layouts[p[2]]));T.moved[p[2]]=false;retopo()}}
+    else if(k==='bus'){if(HOST)return act('topo_bus',p[2]); const n=T.nodes[+p[2]];
+      sheet(`${n[1]} ${n[0]} — 24시간 전압`,table(['시각','전압 [pu]'],T.vm.map((v,h)=>[`${h+1} H`,v[+p[2]]==null?'—':v[+p[2]].toFixed(4)])),{small:true})}
+    else if(k==='edge'){if(HOST)return act('topo_edge',p[2]); const e=T.edges[+p[2]]; line(T.nodes[e[0]][0],T.nodes[e[1]][0])}}
 });
 function setHour(k){ST.hour=(k+DATA.n_t)%DATA.n_t;render()}
 $('hour').onchange=e=>setHour(+e.target.value); $('h-prev').onclick=()=>setHour(ST.hour-1); $('h-next').onclick=()=>setHour(ST.hour+1);
-$('bus').onchange=e=>{ST.bus=+e.target.value;render()}; $('dtab').onchange=e=>{ST.dtab=+e.target.value;render()};
+$('bus').onchange=e=>{ST.bus=+e.target.value;render()};
 $('method').onchange=e=>{if(HOST)hostSend('act:method:'+e.target.value);else{e.target.value=DET.info.method||'nr';toast('시연에서는 해법을 바꿀 수 없습니다 — 앱에서 합니다')}};
 $('back').onclick=()=>go(ST.route==='dynamic-details'?'dynamic':'overview');
 for(const b of document.querySelectorAll('[data-go]'))b.onclick=()=>go(b.dataset.go);
@@ -422,7 +446,8 @@ function act(name,val,node){
   if(HOST){let rect='';if(node){const r=node.getBoundingClientRect();rect=`:${r.left|0},${r.top|0},${r.width|0},${r.height|0}`}
     return hostSend(`act:${name}:${encodeURIComponent(val??'')}${rect}`)}
   const P=SCN.pages[ST.route]||{};
-  if((name==='axis'||name==='curve_x')&&P[val]){ST.pvar[ST.route]=val;ST.ptab='';return render()}
+  if((name==='axis'||name==='curve_x'||name==='grid_table')&&P[val]){ST.pvar[ST.route]=val;ST.ptab='';return render()}
+  if(name==='grid_edit'||name==='grid_flip'){toast('시연에서는 값을 바꿀 수 없습니다 — 앱에서 바꾸고 다시 계산합니다');return render()}
   if(name==='nav_data')return go('data');
   toast('시연에서는 바꿀 수 없습니다 — 앱에서 합니다');
 }
@@ -434,9 +459,10 @@ function ctlEl(k){
   if(k.type==='text'){const e=el(`<label class="fld">${esc(k.label||'')}<input type="text" value="${esc(k.value||'')}" placeholder="${esc(k.placeholder||'')}" title="${esc(k.tip||'')}" style="width:${k.w||200}px"></label>`);
     const i=e.querySelector('input'); i.onchange=()=>act(k.act,i.value.trim()); return e}
   const e=el(`<div class="fld">${esc(k.label||'')}<button class="cbtn ${k.primary?'primary':''}" title="${esc(k.tip||'')}" ${k.disabled?'disabled':''}>${esc(k.text)}</button></div>`);
-  const b=e.querySelector('button'); b.onclick=()=>act(k.act,'',b); return e;
+  const b=e.querySelector('button'); b.onclick=()=>act(k.act,k.value??'',b); return e;
 }
 function blockEl(b){
+  if(b.type==='grid')return gridEl(b);
   if(b.type==='chart'){const d=el('<div class="panel pchart"></div>');d.append(frame(JS.spec,{spec:b.spec}));return d}
   if(b.type==='table'){const bad=new Set((b.bad||[]).map(x=>x.join(',')));
     return el(`<div class="panel ptable"><div class="scroll"><table><thead><tr>${b.heads.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${
@@ -457,7 +483,26 @@ function blockEl(b){
     return e}
   return el(`<div class="panel pempty"><div><h3>${esc(b.title||'')}</h3><p>${esc(b.text||'')}</p></div></div>`);
 }
+function gridEl(b){            // 고치는 표 — 칸 = [글자, 표시, 풍선말?] · 표시 1 고칠 수 있음 · 2 경고 · 4 흐림 · 8 켜고 끄는 단추
+  const st=b.sticky||0;
+  const e=el(`<div class="panel tablepanel"><div class="scroll" data-keep="grid"><table class="grid"><thead><tr>${b.heads.map((h,j)=>`<th class="${j<st?'st':''}">${esc(h)}</th>`).join('')}</tr></thead><tbody>${
+    b.rows.map((r,i)=>`<tr data-i="${i}">${r.map((c,j)=>{const f=c[1];
+      if(f&8)return `<td class="${j<st?'st':''}" style="text-align:left"><button class="sw ${c[0]==='켜짐'?'on':''}">${c[0]}</button></td>`;
+      return `<td data-j="${j}" class="${j<st?'st ':''}${f&1?'ed ':''}${f&2?'wa':f&4?'mu':''}" ${f&1?'contenteditable="plaintext-only" spellcheck="false"':''} title="${esc(c[2]||'')}">${esc(c[0])}</td>`}).join('')}</tr>`).join('')}</tbody></table></div></div>`);
+  let before='';
+  e.addEventListener('focusin',ev=>{if(ev.target.matches('td.ed'))before=ev.target.textContent});
+  e.addEventListener('keydown',ev=>{if(!ev.target.matches('td.ed'))return;
+    if(ev.key==='Enter'){ev.preventDefault();ev.target.blur()} else if(ev.key==='Escape'){ev.target.textContent=before;ev.target.blur()}});
+  e.addEventListener('focusout',ev=>{const td=ev.target;if(!td.matches||!td.matches('td.ed'))return;const now=td.textContent.trim();
+    if(now!==before.trim())act('grid_edit',`${td.parentNode.dataset.i}|${b.kmap[+td.dataset.j]}|${now}`)});
+  e.querySelectorAll('.sw').forEach(x=>x.onclick=()=>act('grid_flip',x.closest('tr').dataset.i));
+  requestAnimationFrame(()=>{let left=0;for(let j=0;j<st;j++){const th=e.querySelector(`thead th:nth-child(${j+1})`);if(!th)break;
+    e.querySelectorAll(`tr > :nth-child(${j+1})`).forEach(c=>c.style.left=left+'px');left+=th.offsetWidth}});
+  return e;
+}
 function serverView(V,P){
+  if(P.tiles){const t=el(`<div class="tiles">${P.tiles.map(x=>`<button class="tile" aria-pressed="${x.on}" data-k="${esc(x.key)}" title="${esc(x.label)} 표를 엽니다"><small>${esc(x.label)}</small><b>${x.n.toLocaleString()}</b></button>`).join('')}</div>`);
+    t.querySelectorAll('.tile').forEach(b=>b.onclick=()=>act('grid_table',b.dataset.k));V.append(t)}
   if(P.note)V.append(el(`<p class="note" style="padding:0 4px">${esc(P.note)}</p>`));
   if(P.controls&&P.controls.length){const c=el('<div class="panel ctl"></div>');P.controls.forEach(k=>c.append(ctlEl(k)));V.append(c)}
   if(P.stats){const c=el(`<div class="panel stats">${P.stats.map(x=>`<div class="stat"><small>${esc(x.k)}</small><b>${esc(x.v)}</b>${
@@ -474,16 +519,17 @@ function serverView(V,P){
   const w=el('<div class="pblocks"></div>'); blocks.concat(P.after||[]).forEach(b=>w.append(blockEl(b))); V.append(w);
 }
 
+let TOPO0=null;
+function retopo(){document.querySelectorAll('#view iframe, #mbody iframe').forEach(f=>{try{if(f.contentWindow.__isTopo)f.replaceWith(topoOf())}catch(e){}})}
 function boot(d,det,j,sc,st){
-  DATA=d;DET=det;JS=j;SCN=sc;
+  DATA=d;DET=det;JS=j;SCN=sc; TOPO0=det.topo?JSON.parse(JSON.stringify(det.topo)):null;
   const I=det.info; $('f-ac').textContent=I.n_ac; $('f-dc').textContent=I.n_dc; $('f-mva').textContent=I.baseMVA;
   $('f-case').textContent=I.case||''; $('f-kind').textContent=I.kind||''; $('method').value=I.method||'nr';
   const gs=$('method').options[1]; gs.disabled=!!I.gs_why; gs.title=I.gs_why||''; $('method').title=I.gs_why||'';
   $('hour').innerHTML=Array.from({length:d.n_t},(_,k)=>`<option value="${k}">${k+1} H</option>`).join('');
   $('bus').innerHTML=det.buses.map((b,i)=>`<option value="${i}">${esc(b)}</option>`).join('');
-  $('dtab').innerHTML=det.grids.map((g,i)=>`<option value="${i}">${esc(g.label)}</option>`).join('');
   if(st){document.documentElement.dataset.theme=st.dark?'dark':'light'; ST.hour=Math.min(st.hour||0,d.n_t-1); ST.bus=st.bus||0; ST.find='';
-    ST.page=st.page||null; ST.route=(WEB_OWNED.includes(st.route)||SERVER.includes(st.route))?st.route:'overview'; history.replaceState(null,'','#'+ST.route)}
+    ST.page=st.page||null; ST.bar=st.bar||null; ST.route=(WEB_OWNED.includes(st.route)||SERVER.includes(st.route))?st.route:'overview'; history.replaceState(null,'','#'+ST.route)}
   else{let t=null;try{t=localStorage.getItem('unigrid-theme')}catch(e){}
     if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;
     const r=location.hash.slice(1); ST.route=ROUTES[r]?r:'overview'}
@@ -495,9 +541,10 @@ if(HOST){
   window.__load=p=>boot(p.data,p.det,p.js,null,p.state);
   window.__goto=st=>{if(!DATA)return; const dk=!!st.dark; if(darkNow()!==dk){document.documentElement.dataset.theme=dk?'dark':'light';
       $('th-light').setAttribute('aria-pressed',!dk);$('th-dark').setAttribute('aria-pressed',dk)}
-    ST.hour=Math.min(st.hour||0,DATA.n_t-1); ST.bus=st.bus||0; ST.page=st.page||null;
+    ST.hour=Math.min(st.hour||0,DATA.n_t-1); ST.bus=st.bus||0; ST.page=st.page||null; ST.bar=st.bar||null;
     ST.route=(WEB_OWNED.includes(st.route)||SERVER.includes(st.route))?st.route:'overview';
     history.replaceState(null,'','#'+ST.route); closeSheet(); render()};
+  window.__topo=t=>{DET.topo=t;TOPO0=JSON.parse(JSON.stringify(t));retopo()};
   hostSend('ready');
 }else Promise.all(['data.json','detail.json','screens.json','scen.json'].map(f=>fetch(f).then(r=>{if(!r.ok)throw 0;return r.json()})))
   .then(([d,det,j,sc])=>boot(d,det,j,sc,null))

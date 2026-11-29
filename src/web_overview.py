@@ -294,7 +294,16 @@ def data_topo(sol):
     g = T.build_graph(sol)
     if not g.keys:
         return None
-    pos = T.spread_layout(g) if len(g.keys) <= T.SPREAD_MAX else T.layered_layout(g)
+    name = str(sol.case_name)
+    spread_ok = len(g.keys) <= T.SPREAD_MAX
+
+    def placed(pos, pkey):           # 끌어 옮긴 자리는 배치마다 따로 적혀 있다 (`topology.topology_view` 와 같은 키)
+        saved = T.load_places(pkey)
+        return [[round(float(v), 4) for v in (saved.get(k) or pos[i])] for i, k in enumerate(g.keys)]
+    layouts = dict(layered=placed(T.layered_layout(g), name))
+    if spread_ok:
+        layouts["spread"] = placed(T.spread_layout(g), f"{name}|퍼짐")
+    moved = dict(layered=T.has_places(name), spread=T.has_places(f"{name}|퍼짐"))
     n_t = int(getattr(sol, "n_time", 1) or 1)
     vm_at = []
     for t in range(n_t):
@@ -306,8 +315,8 @@ def data_topo(sol):
                 for r in arr:
                     m[f"{pre}{int(r[0])}"] = round(float(r[iv]), 4)
         vm_at.append([m.get(k) for k in g.keys])
-    return dict(nodes=[[g.label[i], g.kind[i], g.role[i], bool(g.is_slack[i]), round(float(pos[i][0]), 4),
-                        round(float(pos[i][1]), 4)] for i in range(len(g.keys))],
+    return dict(nodes=[[g.label[i], g.kind[i], g.role[i], bool(g.is_slack[i])] for i in range(len(g.keys))],
+                layouts=layouts, layout=T.layout_for(g), moved=moved,
                 edges=[[a, b, k] for a, b, k in g.edges],
                 load=[{str(k): round(v, 1) for k, v in T.branch_loading(g, sol, t).items()} for t in range(n_t)],
                 bad=[sorted(T.voltage_bad(g, sol, t)) for t in range(n_t)], vm=vm_at)
@@ -692,26 +701,46 @@ ch.setOption(opt);
 # ── 계통도 크게 보기 (시연 링크용 · 2026-11-29) — D.topo · D.t ──
 TOPO_JS = r"""
 W.classList.add('detail'); document.body.style.background=C.surface;
-W.innerHTML='<div id="c" style="width:100%;height:100vh"></div>';
+W.innerHTML=`<div id="c" style="width:100%;height:100vh"></div>
+ <div style="position:fixed;left:12px;top:10px;display:flex;gap:8px;z-index:3;font:12px inherit">
+  <div id="lay" style="display:flex;background:${css.soft};border:1px solid ${css.border};border-radius:9px;padding:2px"></div>
+  <button id="reset" style="border:1px solid ${css.border};background:${C.surface};color:${C.text};border-radius:9px;padding:5px 10px;font:600 12px inherit;cursor:pointer">자리 되돌리기</button></div>`;
+window.__isTopo=true;
 const G=D.topo, t=D.t, L=G.load[t]||{}, BAD=new Set(G.bad[t]||[]), VM=G.vm[t]||[], ch=chart('c');
+let LAY=G.layouts[G.layout]?G.layout:Object.keys(G.layouts)[0];
 const heat=p=>p==null?(DK?'#4a4f5a':'#c9ced6'):p>100?D.amb:`rgba(${DK?'210,216,226':'46,61,87'},${.25+Math.min(p,100)/100*.75})`;
 const col=k=>k=='DC'?'#1f6fd0':k=='AC'?'#d1342f':'#8a94a3';
 const many=G.nodes.length>80;
+const nodes=()=>G.nodes.map((n,i)=>({name:String(i),x:G.layouts[LAY][i][0]*1000,y:G.layouts[LAY][i][1]*1000,symbolSize:n[1]=='3권선'?6:(n[3]?13:9),
+  symbol:n[1]=='3권선'?'diamond':n[3]?'rect':'circle',
+  itemStyle:{color:BAD.has(i)?D.amb:col(n[1]),borderColor:C.surface,borderWidth:1.5,shadowBlur:BAD.has(i)?12:0,shadowColor:D.amb},
+  label:{show:!many,formatter:n[0],position:'right',fontSize:9,color:C.muted}}));
 ch.setOption({animationDurationUpdate:300,
-  title:{text:`계통도 · ${t+1} H`,subtext:'선 색 = 부하율 · 주황 = 한계를 넘은 버스 · 휠 확대 · 끌어서 이동',left:'center',top:6,
+  title:{text:`계통도 · ${t+1} H`,subtext:'선 색 = 부하율 · 주황 = 한계를 넘은 버스 · 버스를 끌면 자리가 기억됩니다 · 누르면 24시간 그래프',left:'center',top:6,
     textStyle:{color:C.text,fontSize:13,fontWeight:600},subtextStyle:{color:C.muted,fontSize:11}},
   tooltip:{confine:true,backgroundColor:DK?'#22252c':'#fff',borderColor:css.hair,textStyle:{color:C.text,fontSize:12},
     formatter:p=>{if(p.dataType==='edge'){const e=G.edges[p.dataIndex],v=L[p.dataIndex];
       return `${G.nodes[e[0]][0]} — ${G.nodes[e[1]][0]}<br>${e[2]}${v!=null?`<br>부하율 <b>${v} %</b>`:''}`}
       const n=G.nodes[p.dataIndex],v=VM[p.dataIndex];return `<b>${n[1]} ${n[0]}</b>${n[3]?' · slack':''}${v!=null?`<br>전압 ${v.toFixed(4)} pu`:''}${BAD.has(p.dataIndex)?'<br><b style="color:'+D.amb+'">한계 넘음</b>':''}`}},
-  series:[{type:'graph',layout:'none',roam:true,scaleLimit:{min:.4,max:8},top:70,bottom:20,left:20,right:20,
-    data:G.nodes.map((n,i)=>({name:String(i),x:n[4]*1000,y:n[5]*1000,symbolSize:n[1]=='3권선'?6:(n[3]?13:9),
-      symbol:n[1]=='3권선'?'diamond':n[3]?'rect':'circle',
-      itemStyle:{color:BAD.has(i)?D.amb:col(n[1]),borderColor:C.surface,borderWidth:1.5,shadowBlur:BAD.has(i)?12:0,shadowColor:D.amb},
-      label:{show:!many,formatter:n[0],position:'right',fontSize:9,color:C.muted}})),
+  series:[{type:'graph',layout:'none',roam:true,draggable:true,scaleLimit:{min:.4,max:8},top:70,bottom:20,left:20,right:20,data:nodes(),
     links:G.edges.map((e,i)=>({source:String(e[0]),target:String(e[1]),
       lineStyle:{color:e[2]=='IC'?'#a77bd9':heat(L[i]),width:e[2]=='IC'?1.6:(L[i]!=null?1.2+Math.min(L[i],150)/40:1.2),type:e[2]=='IC'?'dashed':'solid',opacity:1}})),
     emphasis:{focus:'adjacency',label:{show:true,color:C.text}}}]});
+// 배치 고르기 · 자리 되돌리기
+const NAME={spread:'퍼짐',layered:'층'};
+function bar(){const b=document.getElementById('lay');b.innerHTML='';for(const k of ['spread','layered']){if(!G.layouts[k])continue;
+  const x=document.createElement('button');x.textContent=NAME[k];x.style.cssText=`border:0;border-radius:7px;padding:4px 12px;font:600 12px inherit;cursor:pointer;background:${k===LAY?C.text:'transparent'};color:${k===LAY?C.surface:C.muted}`;
+  x.onclick=()=>{if(k===LAY)return;LAY=k;G.layout=k;ch.setOption({series:[{data:nodes()}]});bar();send('topo:layout:'+k)};b.append(x)}
+  document.getElementById('reset').style.opacity=G.moved&&G.moved[LAY]?1:.45}
+bar(); document.getElementById('reset').onclick=()=>send('topo:reset:'+LAY);
+// 끌기 — 놓으면 그 배치의 자리 전부를 알린다(앱이 계통마다 · 배치마다 기억한다). 거의 안 움직였으면 누른 것이다.
+let down=null;
+ch.on('mousedown',p=>{down=p.dataType==='node'||p.dataType==='edge'?{t:p.dataType,i:p.dataIndex,x:p.event.offsetX,y:p.event.offsetY}:null});
+ch.getZr().on('mouseup',e=>{if(!down)return;const d=down;down=null;const far=Math.hypot(e.offsetX-d.x,e.offsetY-d.y)>4;
+  if(d.t==='node'&&far){const data=ch.getModel().getSeriesByIndex(0).getData();
+    G.layouts[LAY]=G.nodes.map((_,i)=>{const q=data.getItemLayout(i);return [+(q[0]/1000).toFixed(4),+(q[1]/1000).toFixed(4)]});
+    G.moved=G.moved||{};G.moved[LAY]=true;bar();send('topo:move:'+LAY+':'+JSON.stringify(G.layouts[LAY]))}
+  else if(!far)send(d.t==='node'?'topo:bus:'+d.i:'topo:edge:'+d.i)});
 """
 
 # ── 설명서(D.spec)로 그리는 그래프 (2026-11-29) — 선 · 점 · 막대 · 기준선 ──
