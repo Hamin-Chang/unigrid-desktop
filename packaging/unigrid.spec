@@ -62,6 +62,8 @@ for _n in EXAMPLES:
 datas.append((str(REPO / "EULA.txt"), "."))
 # 웹 화면의 그래프 라이브러리 (ECharts · Apache 2.0) — `web_overview.WEB` = 모듈 옆 `web/`
 datas.append((str(REPO / "src" / "web" / "echarts.min.js"), "web"))
+# 창 전체 웹 화면 (판 2.4 「웹 화면 하나로」) — `web_ui.UI`. 시연 사이트와 같은 파일이다.
+datas.append((str(REPO / "src" / "web" / "ui.html"), "web"))
 
 # ── 뺄 것 ───────────────────────────────────────────────────────
 # 앱이 실제로 쓰는 Qt 는 QtCore·QtGui·QtWidgets·QtCharts + QtWebEngine(웹 화면 · 2026-11-28)이다.

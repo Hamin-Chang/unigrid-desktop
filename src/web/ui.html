@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>UNIGRID 시연</title>
+<style>
+/* 배치 = 앱과 같다: 왼쪽 먹색 사이드바(메뉴) · 오른쪽 제목 줄 + 화면 + 아래 상태 줄. 화면 안은 앱의 웹 화면 코드 그대로(iframe). */
+:root{--bg:#eef0f4;--surface:#fff;--ink:#15171c;--ink-2:#1e2128;--ink-3:#2c303a;--on-ink:#fff;--ink-fg:#99a1b0;--ink-line:#2a2e37;
+  --line:#e1e4ea;--text:#15171c;--muted:#667085;--amb:#f5a300;--ambt:#b07400;--soft:#eceef2;--ok:#1f8a4c;--bad:#d1342f;--badbg:#fdeee6;
+  --font:-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color-scheme:light}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0d0e11;--surface:#17191e;--ink:#0d0e11;--ink-2:#17191e;--ink-3:#262930;--ink-line:#292c34;
+  --line:#292c34;--text:#f1f2f4;--muted:#99a1b0;--ambt:#f5b73b;--soft:#262930;--badbg:#3a2a12;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d0e11;--surface:#17191e;--ink:#0d0e11;--ink-2:#17191e;--ink-3:#262930;--ink-line:#292c34;
+  --line:#292c34;--text:#f1f2f4;--muted:#99a1b0;--ambt:#f5b73b;--soft:#262930;--badbg:#3a2a12;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:14px var(--font);display:grid;grid-template-columns:272px minmax(0,1fr)}
+[hidden]{display:none!important}
+button{font-family:var(--font);cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--amb);outline-offset:2px}
+/* ── 사이드바 */
+.side{margin:12px 0 12px 12px;background:var(--ink);border:1px solid var(--ink-line);border-radius:20px;color:var(--on-ink);padding:18px 12px;display:flex;flex-direction:column;gap:6px;overflow:auto}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.06em;padding:4px 8px 10px}
+.brand i{width:28px;height:28px;border-radius:8px;background:#fff;display:grid;place-items:center}
+.open{background:#fff;color:#15171c;border:0;border-radius:11px;padding:11px 14px;font-weight:700;font-size:13.5px;text-align:left}
+.casecard{background:var(--ink-2);border:1px solid var(--ink-line);border-radius:14px;padding:12px 14px;margin:6px 0}
+.casecard small{color:var(--ink-fg);font-size:11px}
+.casecard b{display:block;font-size:14px;margin:2px 0 6px;word-break:break-all}
+.chipk{display:inline-block;background:var(--ink-3);border-radius:8px;padding:3px 9px;font-size:11.5px;font-weight:700}
+.facts{display:flex;gap:16px;margin-top:10px;border-top:1px solid var(--ink-line);padding-top:8px}
+.facts div{font-size:11px;color:var(--ink-fg)} .facts b{font-size:17px;color:#fff;margin:0}
+.sec{font-size:12px;font-weight:700;margin:12px 8px 2px;display:flex;align-items:center;gap:8px}
+.sec::after{content:"";flex:1;height:1px;background:var(--ink-line)}
+.nav{display:flex;align-items:center;gap:12px;width:100%;background:transparent;border:0;color:var(--ink-fg);font-size:14px;font-weight:600;padding:9px 10px;border-radius:12px;text-align:left}
+.nav i{width:28px;height:28px;border-radius:9px;background:var(--ink-3);display:grid;place-items:center;font-style:normal;font-size:13px;color:#fff}
+.nav:hover{color:#fff}
+.nav[aria-current="page"]{background:var(--ink-3);color:#fff}
+.nav[aria-current="page"] i{background:#fff;color:#15171c}
+.mode{display:flex;background:var(--ink-3);border-radius:10px;padding:3px;margin:0 6px 4px 50px}
+.mode button{flex:1;border:0;background:transparent;color:var(--ink-fg);font-size:12px;font-weight:700;padding:6px 4px;border-radius:8px}
+.mode button[aria-pressed="true"]{background:#fff;color:#15171c}
+.filecard{margin-top:auto;background:var(--ink-2);border:1px solid var(--ink-line);border-radius:14px;padding:10px 12px}
+.filecard small{color:var(--ink-fg);font-size:11px;display:block;margin-bottom:6px}
+.filecard .row{display:flex;gap:8px}
+.fbtn{flex:1;background:var(--ink);border:1px solid var(--ink-line);color:#fff;border-radius:11px;padding:10px 6px;font-size:12px;font-weight:700}
+.fbtn:hover{background:var(--ink-3)}
+.foot{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+.theme{display:flex;background:var(--ink-3);border-radius:10px;padding:3px}
+.theme button{border:0;background:transparent;color:var(--ink-fg);width:30px;height:26px;border-radius:8px;font-size:14px}
+.theme button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.info{background:transparent;border:0;color:var(--ink-fg);font-size:12px;font-weight:600}
+/* ── 오른쪽 */
+.main{display:flex;flex-direction:column;min-width:0;height:100vh;padding:12px 16px 0 16px}
+.head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-height:54px;padding:2px 4px 10px}
+.back{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--text);font-size:17px}
+.ttl small{display:block;font-size:11px;color:var(--muted)}
+.ttl h1{margin:0;font-size:24px;letter-spacing:-.5px;line-height:1.15}
+.grow{flex:1}
+.pick{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px 8px 6px 14px;font-size:12px;color:var(--muted)}
+.pick select{font:600 14px var(--font);color:var(--text);background:transparent;border:0;padding:4px 2px;max-width:42vw}
+.step{border:0;background:var(--soft);color:var(--text);width:26px;height:26px;border-radius:8px;font-size:11px}
+.view{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
+iframe{border:0;display:block;width:100%;background:var(--bg)}
+.fill{flex:1;min-height:560px;border-radius:14px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.tab{border:0;background:transparent;color:var(--muted);font-size:13.5px;font-weight:700;padding:11px 26px;border-radius:12px}
+.tab[aria-selected="true"]{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(16,24,40,.08)}
+.seg{display:flex;background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:3px}
+.seg button{border:0;background:transparent;color:var(--muted);font-size:13px;font-weight:700;padding:6px 14px;border-radius:8px}
+.seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.graphs{display:flex;gap:0;height:340px}
+.graphs iframe{flex:1;min-width:0;height:100%;background:var(--surface)}
+.tbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 12px}
+.tbar input{font:14px var(--font);border:1px solid var(--line);background:var(--soft);color:var(--text);border-radius:10px;padding:8px 12px;width:220px;max-width:100%}
+.count{font-size:12px;color:var(--muted)}
+.legend{font-size:12px;font-weight:600;padding:6px 14px;background:var(--soft)}
+.legend i{display:inline-block;width:9px;height:9px;background:var(--bad);margin-right:8px}
+.scroll{overflow:auto;flex:1;min-height:0}
+.tablepanel{flex:1;min-height:260px;display:flex;flex-direction:column}
+table{border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;width:100%}
+th{color:var(--muted);font-weight:600;font-size:12px;text-align:right;padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap;position:sticky;top:0;background:var(--surface)}
+td{padding:7px 12px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:right}
+th:first-child,td:first-child{text-align:left}
+tbody tr:hover td{background:var(--soft)}
+tr.bad td{background:var(--badbg);color:var(--bad)}
+td.bad{color:var(--ambt);font-weight:700}
+.note{color:var(--muted);font-size:13px;padding:10px 14px;margin:0}
+.status{display:flex;flex-wrap:wrap;gap:6px 26px;align-items:center;padding:10px 6px 12px;font-size:12px;color:var(--muted)}
+.status b{display:block;color:var(--text);font-size:14px}
+.status .dot{color:var(--bad);font-weight:800;font-size:14px;display:flex;align-items:center;gap:8px}
+.status .dot.ok{color:var(--ok)}
+.status .demo{margin-left:auto;max-width:44ch;text-align:right;line-height:1.4}
+/* ── 뜨는 창 (앱에서 카드를 누르면 커지는 것) */
+.modal{position:fixed;inset:0;background:rgba(10,12,16,.45);display:grid;place-items:center;z-index:20;padding:20px}
+.sheet{background:var(--surface);color:var(--text);border-radius:18px;width:min(1100px,100%);max-height:90vh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,.28);animation:pop .28s cubic-bezier(.2,.8,.2,1)}
+.sheet.small{width:min(560px,100%)}
+@keyframes pop{from{transform:scale(.96);opacity:0}}
+.sheet header{display:flex;align-items:center;gap:10px;padding:16px 18px 8px 22px}
+.sheet h2{margin:0;font-size:17px;flex:1}
+.linkbtn{border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:9px;padding:7px 12px;font-size:12.5px;font-weight:700}
+.x{border:0;background:rgba(127,127,127,.16);color:var(--text);width:32px;height:32px;border-radius:9px;font-size:15px;font-weight:800}
+.body{overflow:auto;padding:4px 22px 20px;min-width:0}
+.body p{color:var(--muted);font-size:13px;line-height:1.65;margin:4px 0 12px}
+.body iframe{height:min(62vh,560px);border-radius:12px;background:var(--surface)}
+.act{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+.act button{text-align:left;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:12px;padding:13px 16px;font-size:14px;font-weight:700}
+.act button small{display:block;font-weight:500;color:var(--muted);margin-top:3px;font-size:12px}
+.act button:hover{background:var(--soft)}
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#15171c;color:#fff;border-radius:11px;padding:10px 16px;font-size:13px;z-index:30;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+/* ── 좁은 화면: 사이드바가 위로 */
+@media (max-width:900px){
+  body{display:block;height:auto}
+  .side{margin:0;border-radius:0;border-width:0 0 1px;flex-direction:row;flex-wrap:wrap;align-items:center;padding:10px max(12px,env(safe-area-inset-right,0px)) 10px max(12px,env(safe-area-inset-left,0px));gap:6px}
+  .casecard,.sec,.open,.foot .info{display:none}
+  .brand{padding:0 8px 0 2px}
+  .nav{width:auto;padding:7px 10px;font-size:13px}.nav i{display:none}
+  .mode{margin:0;order:9;width:100%}
+  .filecard{margin:0 0 0 auto;background:transparent;border:0;padding:0;display:flex;align-items:center;gap:8px}.fbtn{padding:7px 10px}.filecard small,.filecard .fbtn + .fbtn{display:none}
+  .foot{margin:0}
+  .main{height:auto;min-height:100vh;padding:10px max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px))}
+  .ttl h1{font-size:20px}.fill{min-height:1500px}.graphs{flex-direction:column;height:auto}.graphs iframe{height:320px;flex:none}
+  .status .demo{margin-left:0;text-align:left}.tab{padding:9px 14px}
+}
+@media (prefers-reduced-motion: reduce){.sheet{animation:none}}
+</style></head><body>
+<aside class="side" aria-label="메뉴">
+  <div class="brand"><i><svg width="16" height="16" viewBox="0 0 16 16"><path d="M9.2 1 3 9.2h4.2L6.6 15 13 6.6H8.7z" fill="#15171c"/></svg></i>UNIGRID</div>
+  <button class="open" id="open">🗀&nbsp;&nbsp;계통 파일 열기</button>
+  <div class="casecard"><small>현재 케이스</small><b id="f-case">–</b><span class="chipk" id="f-kind">–</span>
+    <div class="facts"><div>AC 버스<b id="f-ac">–</b></div><div>DC 버스<b id="f-dc">–</b></div><div>baseMVA<b id="f-mva">–</b></div></div></div>
+  <div class="sec">조류계산</div>
+  <button class="nav" data-go="overview" data-group="result"><i>⌁</i>결과</button>
+  <div class="mode" role="group" aria-label="결과 보기">
+    <button data-go="overview" data-mode="snapshot">스냅샷</button><button data-go="dynamic" data-mode="dynamic">다이나믹</button><button data-go="compare" data-mode="compare">비교</button></div>
+  <button class="nav" data-go="check"><i>△</i>점검</button>
+  <button class="nav" data-go="data"><i>▦</i>계통 데이터</button>
+  <div class="sec">해석</div>
+  <button class="nav" data-go="scenario"><i>⧉</i>시나리오</button>
+  <button class="nav" data-go="curve"><i>▷</i>PV·QV 곡선</button>
+  <div class="filecard"><small>파일</small><div class="row"><button class="fbtn" id="export">⇪ 내보내기</button><button class="fbtn" id="xlsx">⊞ <span id="xlsx-t">엑셀 받기</span></button></div>
+    <div class="foot"><div class="theme" role="group" aria-label="화면 밝기"><button id="th-light" aria-label="밝은 화면">☀</button><button id="th-dark" aria-label="어두운 화면">☾</button></div>
+    <button class="info" id="about">ⓘ 정보</button></div></div>
+</aside>
+<div class="main">
+  <div class="head">
+    <button class="back" id="back" aria-label="개요로 돌아가기" hidden>←</button>
+    <div class="ttl"><small id="crumb">조류계산</small><h1 id="title">결과 개요</h1></div>
+    <div class="grow"></div>
+    <label class="pick" id="p-scen">시나리오 <select id="scen"></select></label>
+    <label class="pick" id="p-grid">표 <select id="dtab"></select></label>
+    <label class="pick" id="p-bus">버스 <select id="bus"></select></label>
+    <div class="pick" id="p-hour"><label for="hour">시간</label><button class="step" id="h-prev" aria-label="앞 시각">◀</button><select id="hour"></select><button class="step" id="h-next" aria-label="다음 시각">▶</button></div>
+    <div class="pick" id="p-method">해법 <b id="f-method" style="color:var(--text);font-size:14px;padding:4px 6px">Newton-Raphson</b></div>
+  </div>
+  <div class="view" id="view"><p class="note">결과를 불러오는 중입니다…</p></div>
+  <div class="status" id="status"></div>
+</div>
+<div class="modal" id="modal" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="mtitle">
+  <header><h2 id="mtitle"></h2><button class="linkbtn" id="mlink" hidden></button><button class="x" id="mclose" aria-label="닫기 (Esc)">✕</button></header>
+  <div class="body" id="mbody"></div></div></div>
+
+<script>
+// 이 파일 하나가 **앱 화면이자 시연 사이트**다 (판 2.4 · 2026-11-29).
+//   앱(HOST) — 주소 끝에 ?host : 값은 앱이 `__load()` 로 넣고, 누른 것은 `unigrid:host:…` 로 앱에 알린다.
+//   사이트    — 옆의 data.json · detail.json · screens.json · scen.json 을 읽는다(앱이 미리 계산한 값).
+const HOST=new URLSearchParams(location.search).has('host'), hostSend=m=>console.log('unigrid:host:'+m);
+const WEB_OWNED=['overview','details','dynamic','dynamic-details','check'];   // 앱에서 이 화면들만 웹이 맡는다 — 나머지는 아직 Qt 화면
+let DATA=null, DET=null, JS=null, SCN=null;
+const ST={route:'overview', hour:0, bus:0, gtab:'volt', gsub:0, dtab:0, scen:0, rtab:'AC 결과', find:''};
+const ROUTES={overview:['조류계산','결과 개요'],details:['조류계산','결과 · 그래프와 표'],dynamic:['조류계산','결과 개요 · 다이나믹'],
+  'dynamic-details':['조류계산','결과 · 다이나믹 그래프와 표'],compare:['조류계산','결과 · 비교'],check:['조류계산','점검'],data:['조류계산','계통 데이터'],
+  scenario:['해석','시나리오'],curve:['해석','PV·QV 곡선']};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const darkNow=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
+// 좁은 화면에서는 앱 화면을 한 줄로 쌓는다
+const NARROW=`<style>@media (max-width:820px){.wrap:not(.detail){grid-template-columns:1fr!important;grid-template-rows:auto!important}
+.kpis{grid-column:1/-1!important;grid-template-columns:1fr 1fr!important}.wrap:not(.detail) .chart{height:280px!important;min-height:240px}
+#topo{opacity:.35}.card{overflow-x:auto}.head{flex-wrap:wrap}td,th,.tag{white-space:nowrap}}</style>`;
+const TAIL=`
+function send(m){parent.postMessage({unigrid:m},'*')}
+window.__png=()=>charts.map(c=>c.getDataURL({pixelRatio:2,backgroundColor:c.getDom().closest('.dark')?'#15171c':C.surface}));
+addEventListener('keydown',e=>{if(e.key==='Escape')send('esc')});`;
+
+function frame(script,d,cls){
+  const f=document.createElement('iframe'); if(cls)f.className=cls; f.title='UNIGRID 화면';
+  const dk=darkNow(); d=Object.assign({},d,{c:dk?DATA.dark:DATA.light,dark:dk,amb:'#f5a300',amb_text:'#b07400',lim:DET.lim});
+  d.ac=d.ac||DET.ac; d.dc=d.dc||DET.dc;
+  f.srcdoc=DATA.head+NARROW+'<script>const D='+JSON.stringify(d).replace(/</g,'\\u003c')+';'+JS.common+script+TAIL+'<\/script></body></html>';
+  return f;
+}
+const el=h=>{const t=document.createElement('template');t.innerHTML=h.trim();return t.content.firstChild};
+const chartOf=(kind,extra)=>{const src=kind==='vser'?DET.vser[ST.bus]:kind==='aser'?DET.aser[ST.bus]:kind==='freq'?DET.freq:DET.hours[ST.hour][kind];
+  return frame(JS.detail,Object.assign({kind},src||{title:kind==='aser'?'DC 버스에는 위상각이 없습니다 — 위상각은 AC 버스에서만 정의됩니다':'그릴 값이 없습니다',y:[]},extra||{}))};
+const topoOf=()=>frame(JS.topo,{topo:DET.topo,t:ST.hour});
+
+// ── 화면마다
+function render(){
+  if(!DATA)return;
+  const r=ST.route, V=$('view'); V.innerHTML='';
+  if(r==='overview')V.append(frame(JS.snap,DATA.snap[ST.hour],'fill'));
+  else if(r==='check')V.append(frame(JS.check,DATA.check[ST.hour],'fill'));
+  else if(r==='dynamic')V.append(frame(JS.dyn,DATA.dyn,'fill'));
+  else if(r==='compare')V.append(frame(CMP_JS,{S:SCN.scen,case:SCN.scen_case},'fill'));
+  else if(r==='scenario')V.append(frame(SCEN_JS,{S:SCN.scen,k:ST.scen,case:SCN.scen_case},'fill'));
+  else if(r==='curve')V.append(frame(CURVE_JS,{cv:SCN.curve},'fill'));
+  else if(r==='data')gridView(V);
+  else detailsView(V,r==='dynamic-details');
+  // 제목 줄 · 메뉴 · 상태 줄
+  $('crumb').textContent=ROUTES[r][0]; $('title').textContent=ROUTES[r][1]; document.title='UNIGRID 시연 — '+ROUTES[r][1];
+  $('back').hidden=!r.endsWith('details');
+  $('p-hour').hidden=!['overview','details','check','dynamic-details'].includes(r)||DATA.n_t<2;
+  $('p-bus').hidden=!(r==='dynamic-details'&&ST.gtab!=='freq'&&ST.gtab!=='topo');
+  $('p-grid').hidden=r!=='data'; $('p-scen').hidden=r!=='scenario'; $('p-method').hidden=['data','curve'].includes(r);
+  $('hour').value=ST.hour; $('bus').value=ST.bus; $('dtab').value=ST.dtab; $('scen').value=ST.scen;
+  const group=['overview','details','dynamic','dynamic-details','compare'].includes(r);
+  for(const b of document.querySelectorAll('.nav')){const on=b.dataset.group?group:b.dataset.go===r; on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')}
+  const mode=r.startsWith('dynamic')?'dynamic':r==='compare'?'compare':group?'snapshot':'';
+  for(const b of document.querySelectorAll('.mode button'))b.setAttribute('aria-pressed',b.dataset.mode===mode);
+  document.querySelector('.mode').hidden=!group;
+  status();
+  if(HOST)hostSend(`state:${ST.route}:${ST.hour}:${ST.bus}`);
+}
+function status(){
+  const s=DATA.snap[ST.hour], n=s.n_v+s.n_l, f=DET.freq&&DET.freq.y?DET.freq.y[ST.hour]:null;
+  $('status').innerHTML=`<span class="dot ${n?'':'ok'}">● ${n?'위반 '+n+'건':'위반 없음'}</span>
+    <span>주파수<b>${f!=null?f.toFixed(2)+' Hz':'—'}</b></span><span>수렴<b style="color:var(--ok)">${s.conv?'성공':'실패'}</b></span>
+    <span>반복<b>${s.iters??'—'}회</b></span><span>시각<b>${ST.hour+1} H</b></span>
+    ${HOST?'':'<span class="demo">시연 — UNIGRID 앱이 미리 계산한 결과입니다. 계통 열기 · 다시 계산은 앱에서 합니다.</span>'}`;
+}
+function detailsView(V,dyn){
+  const tabs=dyn?[['vser','전압·위상'],['freq','주파수'],['topo','토폴로지']]:[['volt','전압·위상'],['flow','조류 (P·Q)'],['load','부하율'],['topo','토폴로지']];
+  if(!tabs.some(t=>t[0]===ST.gtab))ST.gtab=tabs[0][0];
+  const two=ST.gtab==='volt'||ST.gtab==='vser';
+  const bar=el(`<div class="tabs" role="tablist">${tabs.map(t=>`<button class="tab" role="tab" aria-selected="${t[0]===ST.gtab}" data-t="${t[0]}">${t[1]}</button>`).join('')}
+    <span class="grow" style="flex:1"></span>${two?`<div class="seg"><button aria-pressed="${ST.gsub===0}" data-s="0">전압</button><button aria-pressed="${ST.gsub===1}" data-s="1">위상각</button></div>`:''}</div>`);
+  bar.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{ST.gtab=b.dataset.t;render()});
+  bar.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{ST.gsub=+b.dataset.s;render()});
+  const g=el('<div class="panel graphs"></div>');
+  if(ST.gtab==='volt')g.append(chartOf(ST.gsub?'angle':'volt'));
+  else if(ST.gtab==='vser')g.append(chartOf(ST.gsub?'aser':'vser'));
+  else if(ST.gtab==='flow'){g.append(chartOf('flowP'));g.append(chartOf('flowQ'))}
+  else if(ST.gtab==='load')g.append(chartOf('load'));
+  else if(ST.gtab==='freq')g.append(chartOf('freq'));
+  else{g.style.height='460px';g.append(topoOf())}
+  V.append(bar,g);
+  // 아래 표
+  const names=Object.keys(DET.tables).filter(n=>DET.tables[n].hours[ST.hour].length);
+  if(!names.includes(ST.rtab))ST.rtab=names[0];
+  const T=DET.tables[ST.rtab], hide=new Set(['Vmin[pu]','Vmax[pu]']), H=T.heads, keep=H.map((h,i)=>hide.has(h)?-1:i).filter(i=>i>=0);
+  const iV=H.indexOf('VM[pu]'), iLo=H.indexOf('Vmin[pu]'), iHi=H.indexOf('Vmax[pu]'), iL=H.indexOf('Loading[%]');
+  const isBad=r=>iL>=0?r[iL]>100:(iV>=0&&iLo>=0&&(r[iV]>r[iHi]+1e-9||r[iV]<r[iLo]-1e-9));
+  const want=ST.find.split(/[\s,]+/).filter(Boolean), idc=ST.rtab==='선로 조류'?[0,1]:[0];
+  const all=T.hours[ST.hour], rows=want.length?all.filter(r=>idc.some(i=>want.includes(String(r[i])))):all, nbad=all.filter(isBad).length;
+  const p=el(`<div class="panel tablepanel"><div class="tbar"><div class="seg">${names.map(n=>`<button aria-pressed="${n===ST.rtab}" data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+    <span class="count">${ST.hour+1} H</span><span style="flex:1"></span>
+    <input id="find" type="search" placeholder="버스 번호로 찾기 — 예: 106 107" value="${esc(ST.find)}" aria-label="버스 번호로 찾기"><span class="count">${rows.length}줄</span></div>
+    ${nbad?`<div class="legend"><i></i>빨강 = ${ST.rtab==='선로 조류'?'부하율이 100 % 를 넘은 선로':'전압이 한계를 벗어난 버스'} ${nbad}곳</div>`:''}
+    <div class="scroll"><table><thead><tr>${keep.map(i=>`<th>${esc(H[i])}</th>`).join('')}</tr></thead><tbody>${
+      rows.map(r=>`<tr class="${isBad(r)?'bad':''}">${keep.map(i=>`<td>${r[i]==null?'—':r[i]}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${keep.length}" style="text-align:left;color:var(--muted)">찾는 번호의 줄이 없습니다</td></tr>`}</tbody></table></div></div>`);
+  p.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{ST.rtab=b.dataset.n;ST.find='';render()});
+  p.querySelector('#find').onchange=e=>{ST.find=e.target.value.trim();render()};
+  V.append(p);
+}
+function gridView(V){
+  const g=DET.grids[ST.dtab];
+  V.append(el(`<div class="panel tablepanel"><p class="note">${esc(g.label)} · ${g.rows.length}줄 — 앱에 넣은 입력 값 그대로입니다(읽기 전용). 앱에서는 여기서 값을 고치고 다시 계산합니다.</p>
+    <div class="scroll"><table><thead><tr>${g.heads.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${
+    g.rows.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`));
+}
+
+// ── 뜨는 창
+let lastFocus=null;
+function sheet(title,body,{link,small}={}){
+  lastFocus=document.activeElement; $('mtitle').textContent=title; const B=$('mbody'); B.innerHTML='';
+  typeof body==='string'?B.innerHTML=body:B.append(body);
+  $('sheet').classList.toggle('small',!!small);
+  const L=$('mlink'); L.hidden=!link; if(link){L.textContent=link[0];L.onclick=()=>{closeSheet();link[1]()}}
+  $('modal').hidden=false; $('mclose').focus();
+}
+function closeSheet(){if($('modal').hidden)return;$('modal').hidden=true;$('mbody').innerHTML='';if(lastFocus&&lastFocus.focus)lastFocus.focus()}
+const table=(head,rows,bad)=>`<table><thead><tr>${head.map(h=>`<th style="text-align:left">${h}</th>`).join('')}</tr></thead><tbody>${
+  rows.map(r=>`<tr>${r.map(x=>`<td style="text-align:left" class="${bad&&bad(r)?'bad':''}">${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+function card(key){                        // 앱에서 개요 카드를 누르면 그 카드가 커진다 — 여기서도 같은 창
+  const s=DATA.snap[ST.hour], H=`${ST.hour+1} H · `, toDetails=t=>['그래프와 표에서 보기 →',()=>{ST.gtab=t;go('details')}];
+  if(key==='viol')return sheet(H+'살펴볼 곳',`<p>넘음 → 한계 도달 → 근접 차례. 넘은 비율이 큰 것부터 ${s.work.length}줄.</p>`+
+    table(['상태','종류','대상','값','한계','넘은 양 · 여유'],s.work.map(r=>r.slice(0,6)),r=>r[0]==='넘음'),{link:['점검에서 보기 →',()=>go('check')]});
+  if(key==='volt'||key==='kvolt')return sheet(H+'버스 전압',chartOf('volt'),{link:toDetails('volt')});
+  if(key==='load'||key==='kload')return sheet(H+'선로 부하율',chartOf('load'),{link:toDetails('load')});
+  if(key==='topo')return sheet(H+'계통도',topoOf(),{link:toDetails('topo')});
+  if(key==='conv')return sheet(H+'수렴',`<p>Newton-Raphson 으로 <b>${s.iters}</b>번 반복해 수렴했습니다. 마지막 불평형 ${s.mis!=null?s.mis.toExponential(2):'—'} pu.</p>
+    <p>앱에서는 이 창에 반복마다의 불평형 그래프와 블록별 표가 나옵니다(이 시연에는 넣지 않았습니다).</p>`,{small:true});
+  if(key==='kdev')return sheet(H+'설비 한계',`<p>출력 한계에 닿은 발전기 <b>${s.n_gen_lim}</b>대 · 한계에 닿은 변환기 <b>${s.n_ic_lim}</b>대 (변환기 ${s.n_ic}대 중).</p>`,{small:true,link:['점검에서 보기 →',()=>go('check')]});
+}
+function line(a,b){
+  if(HOST)return hostSend(`line:${a}:${b}`);          // 앱에서는 앱의 24시간 창이 뜬다
+  const rows=[];
+  DET.hours.forEach((h,k)=>{const L=h.load;if(!L)return;const i=L.ends.findIndex(e=>(e[0]==a&&e[1]==b)||(e[0]==b&&e[1]==a));if(i>=0)rows.push([`${k+1} H`,L.y[i].toFixed(1)])});
+  if(!rows.length)return sheet(`선로 ${a}–${b}`,'<p>이 선로는 부하율 결과가 없습니다 (변환기 · 3권선 지선이거나 정격이 없는 선로).</p>',{small:true});
+  sheet(`선로 ${a}–${b} — 24시간 부하율`,`<p>100 % 를 넘은 시각은 주황.</p>`+table(['시각','부하율 [%]'],rows,r=>+r[1]>100),{small:true});
+}
+
+// ── 내보내기
+function toast(msg){const t=el(`<div class="toast" role="status">${esc(msg)}</div>`);document.body.append(t);setTimeout(()=>t.remove(),2600)}
+function save(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+const sheetJS=()=>window.XLSX?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');
+  s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=ok;s.onerror=()=>no(new Error('엑셀 도구를 불러오지 못했습니다'));document.head.append(s)});
+function workbook(){
+  const wb=XLSX.utils.book_new(), add=(name,aoa)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),name.slice(0,31)), h=ST.hour;
+  add('요약',[['시각','전압 위반','과부하 선로','근접','최저 전압[pu]','최고 전압[pu]','최대 부하율[%]','그 선로','반복']].concat(
+    DATA.snap.map((s,k)=>[`${k+1}H`,s.n_v,s.n_l,s.n_near,s.vmin_all,s.vmax_all,s.top?+s.top[0].toFixed(2):null,s.top?s.top[1]:'',s.iters])));
+  for(const n in DET.tables){const T=DET.tables[n];if(T.hours[h].length)add(`${n} ${h+1}H`,[T.heads].concat(T.hours[h]))}
+  add(`살펴볼 곳 ${h+1}H`,[['상태','종류','대상','값','한계','넘은 양·여유']].concat(DATA.snap[h].work.map(r=>r.slice(0,6))));
+  const S=SCN.scen.filter(s=>s.hours);
+  add('시나리오 비교',[['시나리오','바꾼 것','전압 위반','과부하 선로','최저 전압[pu]','최고 전압[pu]','최대 부하율[%]']].concat(
+    S.map(s=>{const q=s.hours[0];return [s.name,s.what,q.n_v,q.n_l,q.vmin,q.vmax,q.top?+q.top[0].toFixed(2):null]})));
+  const cv=SCN.curve; add('PV 곡선',[['λ','합계 부하[MW]'].concat(cv.buses.map(b=>`버스 ${b} [pu]`))].concat(cv.lam.map((l,j)=>[l,cv.load_MW[j]].concat(cv.buses.map(b=>cv.v[b][j])))));
+  return wb;
+}
+async function exportXlsx(){
+  try{await sheetJS();const wb=workbook();
+    save(new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),`UNIGRID_case24_${ST.hour+1}H.xlsx`);
+    toast(`엑셀 파일을 받았습니다 — 시트 ${wb.SheetNames.length}개`)}
+  catch(e){toast(e.message||'엑셀을 만들지 못했습니다')}
+}
+function pngs(){const out=[];for(const f of document.querySelectorAll('#view iframe, #mbody iframe')){try{out.push(...f.contentWindow.__png())}catch(e){}}return out}
+async function exportPng(){
+  const urls=pngs(); if(!urls.length)return toast('이 화면에는 저장할 그래프가 없습니다');
+  const imgs=await Promise.all(urls.map(u=>new Promise(ok=>{const i=new Image();i.onload=()=>ok(i);i.src=u})));
+  const W=Math.max(...imgs.map(i=>i.width)), gap=24, Ht=imgs.reduce((a,i)=>a+i.height+gap,gap), c=document.createElement('canvas');
+  c.width=W+2*gap;c.height=Ht;const x=c.getContext('2d');x.fillStyle=darkNow()?'#0d0e11':'#eef0f4';x.fillRect(0,0,c.width,c.height);
+  let y=gap;for(const i of imgs){x.drawImage(i,gap,y);y+=i.height+gap}
+  c.toBlob(b=>{save(b,`UNIGRID_${ST.route}_${ST.hour+1}H.png`);toast(`그림을 받았습니다 — 그래프 ${imgs.length}개`)});
+}
+function exportSheet(){
+  const d=el(`<div><p>앱의 「내보내기」 처럼 무엇을 받을지 고릅니다. 지금 시각은 <b>${ST.hour+1} H</b> 입니다.</p><div class="act">
+    <button id="ex-x">결과 표 — 엑셀 (.xlsx)<small>시각별 요약 · ${ST.hour+1} H 의 AC · DC 결과 · 선로 조류 · 살펴볼 곳 · 시나리오 비교 · PV 곡선</small></button>
+    <button id="ex-p">지금 화면의 그래프 — 그림 (.png)<small>화면에 보이는 그래프를 한 장으로 모아 받습니다</small></button></div></div>`);
+  d.querySelector('#ex-x').onclick=()=>{closeSheet();exportXlsx()}; d.querySelector('#ex-p').onclick=()=>{closeSheet();exportPng()};
+  sheet('내보내기 — 무엇을 받을까요?',d,{small:true});
+}
+
+// ── 길 찾기 · 조작
+function go(r){if(!ROUTES[r])r='overview';
+  if(HOST&&!WEB_OWNED.includes(r))return hostSend('nav:'+r);      // 아직 Qt 가 맡은 화면 — 앱이 그 화면으로 바꾼다
+  if(location.hash.slice(1)===r){ST.route=r;render()} else location.hash=r}
+addEventListener('hashchange',()=>{if(!DATA)return;const r=location.hash.slice(1);ST.route=ROUTES[r]?r:'overview';closeSheet();render();scrollTo(0,0)});
+addEventListener('message',e=>{
+  const m=e.data&&e.data.unigrid; if(typeof m!=='string')return; const p=m.split(':');
+  if(p[0]==='time'){ST.hour=+p[1];closeSheet();go('overview');if(ST.route==='overview')render()}
+  else if(p[0]==='card')card(p[1]);
+  else if(p[0]==='line')line(p[1],p[2]);
+  else if(p[0]==='details')go(ST.route.startsWith('dynamic')?'dynamic-details':'details');
+  else if(p[0]==='scen'){ST.scen=+p[1];render()}
+  else if(p[0]==='esc')closeSheet();
+});
+function setHour(k){ST.hour=(k+DATA.n_t)%DATA.n_t;render()}
+$('hour').onchange=e=>setHour(+e.target.value); $('h-prev').onclick=()=>setHour(ST.hour-1); $('h-next').onclick=()=>setHour(ST.hour+1);
+$('bus').onchange=e=>{ST.bus=+e.target.value;render()}; $('dtab').onchange=e=>{ST.dtab=+e.target.value;render()}; $('scen').onchange=e=>{ST.scen=+e.target.value;render()};
+$('back').onclick=()=>go(ST.route==='dynamic-details'?'dynamic':'overview');
+for(const b of document.querySelectorAll('[data-go]'))b.onclick=()=>go(b.dataset.go);
+$('mclose').onclick=closeSheet; $('modal').addEventListener('mousedown',e=>{if(e.target.id==='modal')closeSheet()});
+addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+$('export').onclick=()=>HOST?hostSend('export'):exportSheet(); $('xlsx').onclick=()=>HOST?hostSend('excel'):exportXlsx();
+$('open').onclick=()=>HOST?hostSend('open'):sheet('계통 파일 열기',`<p>이 페이지는 <b>시연</b>입니다. 계산 엔진이 없어서 새 계통을 열거나 다시 계산할 수 없고, UNIGRID 앱이 미리 계산해 둔 계통을 보여 줍니다.</p>
+  <p>결과 개요 · 점검 · 그래프 · 계통 데이터 = <b>ACDC_case24_MatACDC_24h</b> (24시각)<br>시나리오 · 비교 = <b>ACDC_case24_MatACDC</b> (한 시각)<br>PV·QV 곡선 = <b>AConly_case14</b></p>
+  <p>내 계통 파일(엑셀 · MATPOWER · PSS/E)을 열어 계산하려면 데스크톱 앱을 씁니다.</p>
+  <p><a href="https://github.com/Hamin-Chang/unigrid-desktop" target="_blank" rel="noopener" style="color:inherit;font-weight:700">UNIGRID 데스크톱 앱 저장소 ↗</a></p>`,{small:true});
+$('about').onclick=()=>HOST?hostSend('about'):sheet('UNIGRID 시연',`<p>UNIGRID — AC/DC 통합 조류계산 데스크톱 앱 (판 ${esc(DET?DET.info.version:'')}) 의 결과 화면을 웹으로 옮긴 시연입니다.</p>
+  <p>화면 안의 카드 · 그래프는 앱과 <b>같은 코드</b>로 그립니다. 계산은 이 페이지에서 하지 않고, 앱이 미리 계산한 값을 읽습니다.</p>
+  <p>그래프 — Apache ECharts 5.5.0 (Apache License 2.0)</p>`,{small:true});
+function theme(t){document.documentElement.dataset.theme=t;try{localStorage.setItem('unigrid-theme',t)}catch(e){}
+  if(HOST)hostSend('theme:'+t);
+  $('th-light').setAttribute('aria-pressed',t==='light');$('th-dark').setAttribute('aria-pressed',t==='dark');render()}
+$('th-light').onclick=()=>theme('light'); $('th-dark').onclick=()=>theme('dark');
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(!document.documentElement.dataset.theme)render()});
+
+// ── 시나리오 · 비교 · PV·QV 곡선 화면 (앱이 미리 푼 결과)
+const SCEN_JS=`
+W.classList.add('half');
+const S=D.S, k=D.k, x=S[k], h=x.hours[0];
+kpis([[null,'수렴',null,'',x.converged?'풀림':'못 풂',!x.converged,x.converged?'✓':'!',x.converged],
+ [null,'전압 위반',h.n_v,'곳','근접 '+h.n_near,h.n_v>0,'↕',!h.n_v],
+ [null,'과부하 선로',h.n_l,'곳',h.top?'최대 '+h.top[0].toFixed(0)+' %':'정격 없음',h.n_l>0,'≡',!h.n_l],
+ [null,'버스 전압 범위',null,'',h.vmin.toFixed(3)+' – '+h.vmax.toFixed(3)+' pu',false,'∿',true]]);
+document.querySelector('.kpis .card .v').innerHTML='<span style="font-size:22px">'+x.name+'</span>';
+const lc=add(el('<div class="card"><div class="head"><h3>시나리오</h3><span class="sub">'+D.case+' · 한 시각 · 누르면 그 시나리오</span></div></div>'));
+lc.insertAdjacentHTML('beforeend','<table><thead><tr><th>이름</th><th>바꾼 것</th><th>전압 위반</th><th>과부하</th><th>최대 부하율</th></tr></thead><tbody>'+
+  S.map((s,i)=>{const q=s.hours?s.hours[0]:null;return '<tr data-i="'+i+'" style="cursor:pointer'+(i===k?';font-weight:700':'')+'"><td style="animation-delay:'+(300+i*80)+'ms">'+(i===k?'▶ ':'')+s.name+
+   '</td><td style="animation-delay:'+(300+i*80)+'ms">'+s.what+'</td><td style="animation-delay:'+(300+i*80)+'ms">'+(q?q.n_v:'—')+'</td><td style="animation-delay:'+(300+i*80)+'ms">'+(q?q.n_l:'—')+
+   '</td><td style="animation-delay:'+(300+i*80)+'ms">'+(q&&q.top?q.top[0].toFixed(1)+' %':'—')+'</td></tr>'}).join('')+'</tbody></table>');
+lc.querySelectorAll('tr[data-i]').forEach(r=>r.onclick=()=>send('scen:'+r.dataset.i));
+const vc=add(el('<div class="card"><div class="head"><h3>넘은 곳 · '+x.name+'</h3><span class="sub">넘은 비율이 큰 것부터</span></div></div>'));
+const rows=h.rows.map((r,i,a)=>['넘음'].concat(r.slice(0,5)).concat([a.length-i]));   // 줄은 넘은 비율 순 — 막대 길이는 그 순위
+if(rows.length)vc.append(violTable(rows,{n:12})); else vc.insertAdjacentHTML('beforeend',empty('✓','넘은 곳이 없습니다','모든 버스 · 선로가 한계 안'));
+const bc=add(el('<div class="card" style="grid-column:1/-1"><div class="head"><h3>버스 전압 · '+x.name+'</h3><span class="sub">점에 올리면 값 · 휠 확대</span></div><div id="v" class="chart" style="height:300px"></div></div>'));
+const B={names:x.buses.map(b=>b.split(' ')[1]),kind:x.buses.map(b=>b.split(' ')[0]),vm:h.vm,lo:x.lo,hi:x.hi};
+bc.classList.add('dark');voltChart('v',B);`;
+
+const CMP_JS=`
+W.classList.add('half');
+const S=D.S.filter(s=>s.hours), H=S.map(s=>s.hours[0]), COL=['#15171c','#f5a300','#1f6fd0'].map((c,i)=>i===0&&DK?'#f1f2f4':c);
+const c1=add(el('<div class="card" style="grid-column:1/-1"><div class="head"><h3>버스 전압 — 시나리오 셋을 겹쳐서</h3><span class="sub">'+D.case+' · 한 시각 · 범례를 누르면 숨김</span></div><div id="a" class="chart" style="height:300px"></div></div>'));
+const names=S[0].buses;
+const ca=chart('a');ca.setOption({animationDuration:900,legend:{top:0,textStyle:{color:C.muted},data:S.map(s=>s.name).concat(['한계'])},grid:{left:50,right:16,top:34,bottom:40},
+  tooltip:{trigger:'axis',confine:true},dataZoom:[{type:'inside'}],
+  xAxis:{type:'category',data:names.map(n=>n.split(' ')[1]),axisLabel:{color:C.muted,fontSize:10}},
+  yAxis:{type:'value',scale:true,axisLabel:{color:C.muted,fontSize:10},splitLine:{lineStyle:{color:css.hair}}},
+  series:S.map((s,i)=>({type:'line',name:s.name,data:H[i].vm,symbolSize:5,lineStyle:{width:1.6,color:COL[i]},itemStyle:{color:COL[i]},animationDelay:j=>j*8+i*200}))
+   .concat([{type:'line',name:'한계',data:S[0].hi,step:'middle',symbol:'none',lineStyle:{type:'dashed',color:'#8a94a3',width:1}},
+            {type:'line',name:'한계 ',data:S[0].lo,step:'middle',symbol:'none',lineStyle:{type:'dashed',color:'#8a94a3',width:1}}])});
+stop('a');
+const keys=Object.keys(H[0].loads).map(k=>[k,Math.max(...H.map(h=>h.loads[k]??0))]).sort((a,b)=>b[1]-a[1]).slice(0,14).map(r=>r[0]);
+const c2=add(el('<div class="card"><div class="head"><h3>선로 부하율 — 무거운 14개</h3><span class="sub">세 시나리오 중 가장 높은 값 순</span></div><div id="b" class="chart" style="height:340px"></div></div>'));
+const cb=chart('b');cb.setOption({animationDuration:800,legend:{top:0,textStyle:{color:C.muted}},grid:{left:66,right:20,top:34,bottom:24},
+  tooltip:{trigger:'axis',axisPointer:{type:'shadow'},confine:true},
+  yAxis:{type:'category',data:keys.slice().reverse(),axisLabel:{color:C.muted,fontSize:10}},
+  xAxis:{type:'value',axisLabel:{color:C.muted,fontSize:10,formatter:'{value}%'},splitLine:{lineStyle:{color:css.hair}}},
+  series:S.map((s,i)=>({type:'bar',name:s.name,data:keys.slice().reverse().map(k=>H[i].loads[k]==null?null:+H[i].loads[k].toFixed(1)),
+    itemStyle:{color:COL[i],borderRadius:[0,3,3,0]},barGap:'15%',animationDelay:j=>j*30+i*120,
+    markLine:i===0?{symbol:'none',silent:true,data:[{xAxis:100}],lineStyle:{color:D.amb,type:'dashed'},label:{formatter:'100%',color:C.muted}}:undefined}))});
+stop('b');
+const c3=add(el('<div class="card"><div class="head"><h3>위반 수</h3><span class="sub">전압 위반 · 과부하 선로</span></div><div id="c" class="chart" style="height:340px"></div></div>'));
+const cc=chart('c');cc.setOption({animationDuration:800,legend:{top:0,textStyle:{color:C.muted}},grid:{left:40,right:16,top:34,bottom:40},tooltip:{trigger:'axis',confine:true},
+  xAxis:{type:'category',data:S.map(s=>s.name),axisLabel:{color:C.text,fontSize:11}},yAxis:{type:'value',minInterval:1,axisLabel:{color:C.muted},splitLine:{lineStyle:{color:css.hair}}},
+  series:[{type:'bar',name:'전압 위반',data:H.map(h=>h.n_v),itemStyle:{color:'#f5a300',borderRadius:[4,4,0,0]},label:{show:true,position:'top',color:C.text}},
+          {type:'bar',name:'과부하 선로',data:H.map(h=>h.n_l),itemStyle:{color:DK?'#c9ced6':'#2e3d57',borderRadius:[4,4,0,0]},label:{show:true,position:'top',color:C.text}}]});
+stop('c');`;
+
+const CURVE_JS=`
+W.classList.add('half');
+const V=D.cv, stopKo={lambda_returned_near_zero:'코를 지나 λ 가 0 근처로 돌아와 멈춤'}[V.stop]||V.stop, k=V.nose;
+kpis([[null,'코 끝 λ',null,'','부하를 지금의 '+(1+V.lam_crit).toFixed(3)+' 배까지',false,'λ',true],
+ [null,'코 끝 합계 부하',null,'','늘린 버스 '+V.load_buses.length+'곳의 합계',false,'MW',true],
+ [null,'걸음',V.lam.length,'번',stopKo,false,'↝',true],
+ [null,'한계에 걸린 발전기 버스',V.switched.length,'곳',V.switched.length?'버스 '+V.switched.join(' · '):'없음',V.switched.length>0,'⚙',!V.switched.length]]);
+const vs=document.querySelectorAll('.kpis .card .v');
+vs[0].innerHTML='<span>'+V.lam_crit.toFixed(3)+'</span>'; vs[1].innerHTML='<span>'+V.nose_MW.toFixed(1)+'</span> <small style="font-size:15px">MW</small>';
+const low=V.buses.slice().sort((a,b)=>V.v[a][k]-V.v[b][k]), show=new Set(low.slice(0,4));
+const c=add(el('<div class="card" style="grid-column:1/-1"><div class="head"><h3>PV 곡선 — '+V.case+'</h3><span class="sub">가로 = 늘린 버스 합계 부하 · 세로 = 버스 전압 · 코 끝 전압이 낮은 4곳만 먼저 · 범례로 더 보기</span></div><div id="p" class="chart" style="height:420px"></div></div>'));
+const PAL=['#d1342f','#1f6fd0','#1f9d55','#b8860b','#8b3fb0','#0f8f8f','#c25b1e','#5566aa'];
+const ch=chart('p');ch.setOption({animationDuration:1200,legend:{type:'scroll',top:0,textStyle:{color:C.muted},selected:Object.fromEntries(V.buses.map(b=>['버스 '+b,show.has(b)]))},
+  grid:{left:56,right:24,top:36,bottom:46},tooltip:{trigger:'axis',confine:true,valueFormatter:v=>v==null?'—':v.toFixed(4)+' pu'},dataZoom:[{type:'inside'}],
+  xAxis:{type:'value',name:'합계 부하 [MW]',nameLocation:'middle',nameGap:28,nameTextStyle:{color:C.muted},axisLabel:{color:C.muted},splitLine:{lineStyle:{color:css.hair}}},
+  yAxis:{type:'value',scale:true,name:'전압 [pu]',nameTextStyle:{color:C.muted},axisLabel:{color:C.muted},splitLine:{lineStyle:{color:css.hair}}},
+  series:V.buses.map((b,i)=>({type:'line',name:'버스 '+b,showSymbol:false,data:V.load_MW.map((x,j)=>[x,V.v[b][j]]),
+    lineStyle:{width:1.8,color:PAL[i%PAL.length]},itemStyle:{color:PAL[i%PAL.length]},
+    markPoint:{symbol:'circle',symbolSize:9,label:{show:false},data:[{coord:[V.load_MW[k],V.v[b][k]],name:'코 끝'}]}}))
+   .concat([{type:'line',name:'코 끝',data:[],markLine:{symbol:'none',silent:true,lineStyle:{color:D.amb,type:'dashed'},
+     label:{formatter:'코 끝 '+V.nose_MW.toFixed(1)+' MW',color:C.muted},data:[{xAxis:V.load_MW[k]}]}}])});
+stop('p');`;
+
+function boot(d,det,j,sc,st){
+  DATA=d;DET=det;JS=j;SCN=sc;
+  const I=det.info; $('f-ac').textContent=I.n_ac; $('f-dc').textContent=I.n_dc; $('f-mva').textContent=I.baseMVA;
+  $('f-case').textContent=I.case||''; $('f-kind').textContent=I.kind||''; $('f-method').textContent=I.method||'Newton-Raphson';
+  $('hour').innerHTML=Array.from({length:d.n_t},(_,k)=>`<option value="${k}">${k+1} H</option>`).join('');
+  $('bus').innerHTML=det.buses.map((b,i)=>`<option value="${i}">${esc(b)}</option>`).join('');
+  $('dtab').innerHTML=det.grids.map((g,i)=>`<option value="${i}">${esc(g.label)}</option>`).join('');
+  $('scen').innerHTML=sc?sc.scen.map((x,i)=>`<option value="${i}">${esc(x.name)}</option>`).join(''):'';
+  if(st){document.documentElement.dataset.theme=st.dark?'dark':'light'; ST.hour=Math.min(st.hour||0,d.n_t-1); ST.bus=st.bus||0; ST.find='';
+    ST.route=WEB_OWNED.includes(st.route)?st.route:'overview'; history.replaceState(null,'','#'+ST.route)}
+  else{let t=null;try{t=localStorage.getItem('unigrid-theme')}catch(e){}
+    if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;
+    const r=location.hash.slice(1); ST.route=ROUTES[r]?r:'overview'}
+  const dk=darkNow();$('th-light').setAttribute('aria-pressed',!dk);$('th-dark').setAttribute('aria-pressed',dk);
+  closeSheet(); render();
+}
+if(HOST){
+  $('xlsx-t').textContent='엑셀로 만들기';
+  window.__load=p=>boot(p.data,p.det,p.js,null,p.state);
+  window.__goto=st=>{if(!DATA)return; const dk=!!st.dark; if(darkNow()!==dk){document.documentElement.dataset.theme=dk?'dark':'light';
+      $('th-light').setAttribute('aria-pressed',!dk);$('th-dark').setAttribute('aria-pressed',dk)}
+    ST.hour=Math.min(st.hour||0,DATA.n_t-1); ST.bus=st.bus||0; ST.route=WEB_OWNED.includes(st.route)?st.route:'overview';
+    history.replaceState(null,'','#'+ST.route); closeSheet(); render()};
+  hostSend('ready');
+}else Promise.all(['data.json','detail.json','screens.json','scen.json'].map(f=>fetch(f).then(r=>{if(!r.ok)throw 0;return r.json()})))
+  .then(([d,det,j,sc])=>boot(d,det,j,sc,null))
+  .catch(()=>{$('view').innerHTML='<p class="note">결과 파일을 읽지 못했습니다. 페이지를 새로 고쳐 주세요.</p>'});
+</script></body></html>

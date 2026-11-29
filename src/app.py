@@ -3180,6 +3180,23 @@ class Proto(QMainWindow):
             overview.ExpandOverlay(self._center_w, self._center_w.grab(), det_pm, r, fill,
                                    self.c["bg"], back=True)
 
+    def _sync_web(self):
+        """웹 화면(`web_ui`)을 얹거나 걷는다. 웹 화면 때문에 앱이 서면 안 된다 — 실패하면 Qt 화면 그대로."""
+        try:
+            import web_ui
+            web_ui.sync(self)
+        except Exception as exc:
+            print(f"[web_ui] 웹 화면을 못 띄움 — Qt 화면으로 둔다: {exc}", flush=True)
+            v = getattr(self, "_webui", None)
+            if v is not None:
+                v.hide()
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        v = getattr(self, "_webui", None)
+        if v is not None and v.isVisible():
+            v.setGeometry(self.rect())
+
     def open_details(self):
         self.overview_on = False
         self.rebuild()
@@ -3218,6 +3235,7 @@ class Proto(QMainWindow):
         self._fold_for_room()
         self.build()
         self._motion.arm(self)      # 새로 그린 단추 · 고르개에 물결을 건다
+        self._sync_web()            # 웹이 맡은 화면이면 창 전체에 웹 화면을 얹는다 (판 2.4 「웹 화면 하나로」)
         # 앱 2.3 — 고른 단추가 바뀐 묶음은 알약을 옛 자리에서 민다(자리가 잡힌 뒤라 다음 차례에)
         self._seg_prev = getattr(self, "_seg_prev", {})
         QTimer.singleShot(0, lambda: slide_segs(self, self._seg_prev, self.c["accent"]))
@@ -4020,6 +4038,10 @@ class Proto(QMainWindow):
         # 사이드바가 맡은 화면(점검 · 계통 데이터)은 그 표만 보인다 (2026-11-15) — 「← 개요」 ·
         # 그래프 접힘 안내 · 「표」 고르개 · 「위반 N」 단추는 사이드바와 겹치거나 상관없는 것이었다.
         focus = self.sol is not None and _tab_base(getattr(self, "table_tab", "")) in self.TABLE_FIRST
+        # 웹 화면이 창 전체를 덮는 화면이면 밑에 Qt 화면을 또 그리지 않는다 (판 2.4 · `web_ui`)
+        import web_ui
+        if web_ui.enabled() and web_ui.route_of(self) is not None:
+            return w
         # 2026-11-15 — 점검이 숫자 표만 있어 휑했다(사용자: 「숫자만 있고 … 너무 휑해 보여서」).
         # 개요와 같은 꼴(숫자 카드 · 넘은 비율 막대 · 전압 그래프 · 부하율 막대)로 따로 그린다.
         if focus and _tab_base(self.table_tab) == "점검":
