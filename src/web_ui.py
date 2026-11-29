@@ -24,6 +24,9 @@ import web_overview as WO
 
 UI = Path(__file__).resolve().parent / "web" / "ui.html"
 WEB_OWNED = ("overview", "details", "dynamic", "dynamic-details", "check")
+# 화면 내용을 **앱이 만들어** 넘기는 화면 (2단계 · 2026-11-29). 누른 것은 앱의 기존 함수를 부르고,
+# 앱이 다시 그릴 때(`rebuild`) 새 내용을 넘긴다 — 계산 · 규칙은 앱 코드 그대로다.
+SERVER = ("compare", "curve", "scenario")
 # ponytail: 모든 시각의 값을 한 번에 만든다 — 버스 × 시각이 이보다 크면 웹 화면을 안 쓰고 Qt 화면으로 둔다.
 #           큰 계통까지 쓰려면 시각마다 필요할 때 만들어 넣는다.
 MAX_BUS_HOURS = 20000
@@ -40,8 +43,14 @@ def enabled():
 def route_of(app):
     """지금 앱 상태가 웹이 맡은 화면이면 그 이름, 아니면 None."""
     sol = getattr(app, "sol", None)
-    if sol is None or app.task != "조류계산" or getattr(app, "pane", "결과") != "결과":
+    if sol is None:
         return None
+    if app.task == "PV·QV 곡선":
+        return "curve"
+    if app.task != "조류계산":
+        return None
+    if getattr(app, "pane", "결과") == "시나리오":
+        return "scenario"
     nb = (sol.AC.shape[0] if sol.AC.size else 0) + (sol.DC.shape[0] if sol.DC.size else 0)
     if nb * int(getattr(sol, "n_time", 1) or 1) > MAX_BUS_HOURS:
         return None
@@ -56,7 +65,7 @@ def route_of(app):
         return "overview" if on else "details"
     if app.mode == "다이나믹":
         return "dynamic" if on else "dynamic-details"
-    return None
+    return "compare" if app.mode == "비교" else None
 
 
 def apply_state(app, route, hour, bus):
@@ -117,17 +126,214 @@ def payload(app):
     res = {}
     for tname, kind in (("AC 결과", "AC"), ("DC 결과", "DC"), ("선로 조류", "Branch")):
         cols = sol.cols(kind)
-        pick = [(n, cols.index(n)) for n, show in M.TABLE_SPECS[tname] if n in cols and (show or n in ("Vmin[pu]", "Vmax[pu]"))]
-        res[tname] = dict(heads=[n for n, _i in pick],
-                          hours=[[[round(float(r[i]), 4) for _n, i in pick] for r in sol.at(kind, t)] for t in range(n_t)])
+        pick = [(n, cols.index(n), bool(show)) for n, show in M.TABLE_SPECS[tname] if n in cols]
+        res[tname] = dict(heads=[n for n, _i, _s in pick], show=[sh for _n, _i, sh in pick],      # show = 처음부터 보이는 열 (「열 선택」)
+                          hours=[[[round(float(r[i]), 4) for _n, i, _s in pick] for r in sol.at(kind, t)] for t in range(n_t)])
     det["tables"] = res
     name, info = (list(getattr(app, "case", ("", ""))) + ["", ""])[:2]
     det["info"] = dict(baseMVA=float(sol.baseMVA), n_ac=int(sol.AC.shape[0]) if sol.AC.size else 0,
                        n_dc=int(sol.DC.shape[0]) if sol.DC.size else 0, freq_nom=float(sol.freq_nominal), version=M.VERSION,
                        case=Path(str(name)).stem, kind=str(info).split(" · ")[0],
-                       method=METHOD.get(getattr(sol, "method", "nr"), "Newton-Raphson"))
-    js = dict(common=WO.COMMON_JS, snap=WO.SNAP_JS, check=WO.CHECK_JS, dyn=WO.DYN_JS, detail=WO.DETAIL_JS, topo=WO.TOPO_JS)
+                       method=getattr(sol, "method", "nr") or "nr", gs_why=_gs_why(app))
+    js = dict(common=WO.COMMON_JS, snap=WO.SNAP_JS, check=WO.CHECK_JS, dyn=WO.DYN_JS, detail=WO.DETAIL_JS, topo=WO.TOPO_JS,
+              spec=WO.SPEC_JS)
     return dict(data=WO._clean(data), det=WO._clean(det), js=js)
+
+
+def _gs_why(app):
+    """Gauss-Seidel 을 못 쓰는 계통이면 그 까닭 (해법 고르개가 흐리게 하고 보여 준다)."""
+    case = getattr(app, "_case_for_solver", None)
+    if case is None:
+        return ""
+    try:
+        return sys.modules[type(app).__module__].ENGINE.gs_refusal(case) or ""
+    except Exception:
+        return ""
+
+
+# ── 앱이 내용을 만드는 화면 (비교 · PV·QV 곡선 · 시나리오) ─────────────────
+def _table_block(tb, warn):
+    from PySide6.QtGui import QColor
+    heads = [tb.horizontalHeaderItem(j).text() if tb.horizontalHeaderItem(j) else "" for j in range(tb.columnCount())]
+    rows, bad = [], []
+    for i in range(tb.rowCount()):
+        row = []
+        for j in range(tb.columnCount()):
+            it = tb.item(i, j)
+            row.append(it.text() if it is not None else "")
+            if it is not None and it.foreground().color().name() == QColor(warn).name():
+                bad.append([i, j])
+        rows.append(row)
+    return dict(type="table", heads=heads, rows=rows, bad=bad)
+
+
+def _blocks_of(page, warn):
+    """Qt 화면 한 장(그래프 · 표 · 안내)에서 내용을 읽어 온다 — 값을 다시 계산하지 않는다."""
+    from PySide6.QtCharts import QChartView
+    from PySide6.QtWidgets import QLabel, QTableWidget
+    out, lay = [], page.layout()
+    for k in range(lay.count() if lay is not None else 0):
+        w = lay.itemAt(k).widget()
+        if w is None:
+            continue
+        if isinstance(w, QChartView):
+            out.append(dict(type="chart", spec=charts.qchart_spec(w)))
+        elif isinstance(w, QTableWidget):
+            out.append(_table_block(w, warn))
+        else:
+            texts = [w.text()] if isinstance(w, QLabel) else [x.text() for x in w.findChildren(QLabel)]
+            texts = [t for t in texts if t]
+            if texts:
+                out.append(dict(type="empty", title=texts[0] if len(texts) > 1 else "", text="\n".join(texts[1:] or texts)))
+    return out
+
+
+def _scen_block(app):
+    M = sys.modules[type(app).__module__]
+    items, base = app.book.items, app.book.base()
+    rows = []
+    for k, s in enumerate(items):
+        vmin = s.vmin()
+        d = s.against(base) if (base is not None and not s.base) else float("nan")
+        rows.append(dict(i=k, name=s.name, here=list(s.changes) == list(app.applied), solved=bool(s.solved),
+                         checked=(k in app.overlay) if app.overlay else True, what=M.SC.describe(s.changes),
+                         error=s.summary if s.error else "", vmin="—" if np.isnan(vmin) else f"{vmin:.4f} pu",
+                         d="—" if np.isnan(d) else f"{d:+.4f}", worse=bool(not np.isnan(d) and d < -1e-6), base=bool(s.base)))
+    return dict(type="scen", count=len(items), rows=rows)
+
+
+def page_model(app, route):
+    M = sys.modules[type(app).__module__]
+    c = app.c
+    if route == "scenario":
+        if len(app.book.items) < 2:
+            return dict(blocks=[dict(type="steps", title="아직 비교할 시나리오가 없습니다",
+                                     text="시나리오 = 조건을 바꿔 다시 푼 결과 하나입니다. 지금은 원본 하나뿐입니다.",
+                                     steps=["「계통 데이터」 에서 값을 바꾸거나 선로 · 발전기를 끕니다",
+                                            "위쪽 띠의 「이 조건으로 계산」 을 누릅니다",
+                                            "푼 결과가 여기에 쌓이고, 원본과 나란히 비교할 수 있습니다"],
+                                     button=dict(text="계통 데이터로 가기", act="nav_data"))])
+        return dict(blocks=[_scen_block(app)])
+
+    if route == "curve":
+        why = app.curve_why()
+        busy = bool(app.curve_busy)
+        P = dict(controls=[
+            dict(type="text", label="부하를 늘릴 버스", value=app.curve_load, placeholder="비우면 부하가 있는 버스 전부",
+                 act="curve_load", tip="여기에 적은 버스의 부하만 함께 늘립니다", w=210),
+            dict(type="text", label="곡선을 그릴 버스", value=app.curve_pick, placeholder="비우면 늘린 버스와 같게 (최대 8개)",
+                 act="curve_pick", w=230),
+            dict(type="seg", label="가로축", options=[["MW", "합계 부하"], ["lambda", "배수 λ"]], value=app.curve_x, act="curve_x"),
+            dict(type="space"),
+            dict(type="button", text="그리는 중…" if busy else "곡선 그리기", act="curve_run", primary=True,
+                 disabled=bool(busy or why), tip=why or "버스가 많으면 몇 분 걸립니다")], variant=app.curve_x)
+        cur = app.cur
+        if why:
+            P["blocks"] = [dict(type="empty", title="곡선을 그릴 수 없습니다", text=why)]
+        elif app.curve_err:
+            P["blocks"] = [dict(type="empty", title="곡선 실패", text=app.curve_err)]
+        elif busy:
+            P["blocks"] = [dict(type="busy", title="곡선을 그리는 중입니다…", text="부하를 조금씩 올리며 더는 안 풀리는 곳까지 갑니다.")]
+        elif cur is None:
+            P["blocks"] = [dict(type="empty", title="[곡선 그리기] 를 누르십시오",
+                                text="부하를 늘려 가며 전압이 무너지는 지점(코 끝점)을 찾습니다.")]
+        else:
+            base = float(cur.load_MW[0]) if cur.load_MW.size else 0.0
+            P["stats"] = [dict(k="지금 부하", v=f"{base:,.1f} MW"), dict(k="버틸 수 있는 부하", v=f"{cur.nose_MW:,.1f} MW"),
+                          dict(k="남은 여유", v=f"{cur.nose_MW - base:,.1f} MW", bar=float(min(1.0, cur.lam_crit)),
+                               sub=f"지금 부하의 {cur.lam_crit * 100:.1f} % 만큼 더"),
+                          dict(k="코 끝점 최저 전압", v=f"{float(cur.v[:, min(cur.nose, cur.v.shape[1] - 1)].min()):.4f} p.u.")]
+            if cur.switched.size:
+                P["warn"] = (f"무효출력 한계에 걸린 발전기 {cur.switched.size}대\n버스 "
+                             + ", ".join(str(int(b)) for b in cur.switched[:6]) + ("…" if cur.switched.size > 6 else ""))
+            pick = app._bus_list(app.curve_pick)
+            blocks = []
+            with charts.qt_only():
+                for w in (charts.curve_chart(c, cur, pick, app.curve_x), charts.curve_q_chart(c, cur, app.curve_x)):
+                    if charts.is_chart(w):
+                        blocks.append(dict(type="chart", spec=charts.qchart_spec(w)))
+                    if w is not None:
+                        w.deleteLater()
+            P["blocks"] = blocks
+        return P
+
+    # 비교 — 앱의 비교 영역(`compare_area`)을 Qt 로 만들고 탭마다 그래프 · 표를 읽어 온다
+    axis = app.compare_axis
+    ctl = [dict(type="seg", label="무엇끼리 비교", options=[[a, a] for a in ("버스끼리", "시간끼리", "시나리오끼리")],
+                value=axis, act="axis")]
+    with charts.qt_only():
+        tabs = app.compare_area()
+        model_tabs = [dict(name=tabs.tabText(i), blocks=_blocks_of(tabs.widget(i), c["warn"])) for i in range(tabs.count())]
+        corner = tabs.cornerWidget()
+        corner_text = corner.text() if corner is not None else "볼 항목"
+        tabs.deleteLater()
+    if axis == "시나리오끼리":
+        ctl.append(dict(type="note", text="아래 시나리오 목록에서 체크한 것을 겹쳐 그립니다 · "
+                                          "전압 · 위상각은 x축이 버스, 주파수 · 손실은 x축이 시간입니다"))
+    else:
+        kinds = M.CI.kinds_needed(app.picked, axis)
+        what = (" · ".join(M.CI.UNIT_NAME[k] for k in kinds) or "버스") if axis == "버스끼리" else "시간"
+        b = app.target_button()
+        ctl.append(dict(type="button", label=f"비교할 {what}", text=b.text(), act="pick_targets", disabled=not b.isEnabled(),
+                        tip="누르면 이 계통에 있는 것 중에서 고릅니다 · 최대 50개"))
+        b.deleteLater()
+    ctl += [dict(type="space"), dict(type="button", text="이 비교 그림 저장  (PNG · PDF)", act="compare_save")]
+    P = dict(controls=ctl, tabs=model_tabs, corner=dict(text=corner_text, act="pick_items"), variant=axis,
+             needs_hour=bool(axis == "시나리오끼리"))
+    if axis == "시나리오끼리" and len(app.book.items) >= 2:
+        P["after"] = [_scen_block(app)]
+    return P
+
+
+def _anchor(app, rect):
+    """웹 단추 자리에 보이지 않는 Qt 위젯을 둔다 — 앱의 고르는 판(Qt)이 그 아래에 뜬다."""
+    from PySide6.QtWidgets import QWidget
+    a = getattr(app, "_web_anchor", None)
+    if a is None:
+        a = app._web_anchor = QWidget(app)
+        a.hide()
+    try:
+        x, y, w, h = (int(float(v)) for v in rect.split(","))
+    except ValueError:
+        x, y, w, h = 0, 0, 10, 10
+    a.setGeometry(x, y, max(1, w), max(1, h))
+    return a
+
+
+def _act(app, name, value, rect):
+    items = app.book.items
+    k = int(value) if value.isdigit() else None
+    if name == "axis":
+        app.set_axis(value)
+    elif name == "pick_targets":
+        app.open_target_pick(_anchor(app, rect))
+    elif name == "pick_items":
+        app.open_item_pick(_anchor(app, rect))
+    elif name == "compare_save":
+        app.save_compare_figures()
+    elif name == "curve_load":
+        app.curve_load = value
+    elif name == "curve_pick":
+        app.set_curve_pick(value)
+    elif name == "curve_x":
+        app.set_curve_x(value)
+    elif name == "curve_run":
+        app.run_curve()
+    elif name == "nav_data":
+        app.nav_go("계통 데이터")
+    elif name == "scen_show" and k is not None and k < len(items):
+        app.show_scenario(items[k])
+    elif name == "scen_drop" and k is not None and k < len(items):
+        app.drop_scenario(items[k])
+    elif name == "scen_rename" and k is not None and k < len(items):
+        app.rename_scenario(items[k])
+    elif name == "scen_overlay":
+        i, on = value.split("|")
+        app.toggle_overlay(int(i), on == "1")
+        app.rebuild()
+    elif name == "method":
+        if value != (getattr(app, "solver", "nr") or "nr") and getattr(app, "_last_path", None):
+            app._start_solve(app._last_path, getattr(app, "_case_for_solver", None), value)
 
 
 # ── 앱 창에 얹기 ─────────────────────────────────────────────────
@@ -138,14 +344,25 @@ def _on_msg(app, part):
         app._webui_ready = True
         _push(app)
     elif cmd == "state":
+        if part[1] in SERVER:               # 내용은 앱이 만든다 — 시각만 따라간다(시나리오끼리 비교가 시각을 쓴다)
+            if int(part[2]) != int(app.t):
+                QTimer.singleShot(0, lambda k=int(part[2]): app.set_time(k))
+            return
         apply_state(app, part[1], int(part[2]), int(part[3]))
         app._webui_state = dict(route=part[1], hour=int(part[2]), bus=int(part[3]), dark=bool(app.dark))
+    elif cmd == "act":
+        from urllib.parse import unquote
+        name, value, rect = part[1], unquote(part[2]) if len(part) > 2 else "", part[3] if len(part) > 3 else ""
+        QTimer.singleShot(0, lambda: _act(app, name, value, rect))
     elif cmd == "nav":                      # 아직 Qt 가 맡은 화면으로
         def leave(r=part[1]):
             if r == "compare":
                 app.task, app.pane = "조류계산", "결과"
                 app.table_tab, app.overview_on = "AC 결과", True
                 app.set_mode("비교")
+            elif r in WEB_OWNED:            # 앱이 내용을 만드는 화면에서 결과 화면으로 돌아올 때
+                apply_state(app, r, app.t, getattr(app, "bus_row", 0))
+                app.rebuild()
             else:
                 app.nav_go({"data": "계통 데이터", "scenario": "시나리오", "curve": "PV·QV 곡선"}.get(r, "결과"))
         QTimer.singleShot(0, leave)
@@ -192,7 +409,7 @@ def _push(app):
         v.page().runJavaScript("window.__load(" + json.dumps(p, ensure_ascii=False, allow_nan=False) + ")")
         app._webui_sent = True
     else:
-        v.page().runJavaScript("window.__goto(" + json.dumps(app._webui_state) + ")")
+        v.page().runJavaScript("window.__goto(" + json.dumps(app._webui_state, ensure_ascii=False, allow_nan=False) + ")")
 
 
 def sync(app):
@@ -210,6 +427,8 @@ def sync(app):
         app._webui_payload = payload(app)
         app._webui_sent = False
     app._webui_state = dict(route=route, hour=int(app.t), bus=int(getattr(app, "bus_row", 0)), dark=bool(app.dark))
+    if route in SERVER:
+        app._webui_state["page"] = WO._clean(page_model(app, route))
     _push(app)
     v.setGeometry(app.rect())
     v.show(); v.raise_(); v.setFocus()

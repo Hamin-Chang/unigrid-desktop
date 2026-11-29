@@ -66,7 +66,7 @@ iframe{border:0;display:block;width:100%;background:var(--bg)}
 .tab[aria-selected="true"]{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(16,24,40,.08)}
 .seg{display:flex;background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:3px}
 .seg button{border:0;background:transparent;color:var(--muted);font-size:13px;font-weight:700;padding:6px 14px;border-radius:8px}
-.seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.seg button[aria-pressed="true"]{background:var(--text);color:var(--surface)}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .graphs{display:flex;gap:0;height:340px}
 .graphs iframe{flex:1;min-width:0;height:100%;background:var(--surface)}
@@ -90,6 +90,29 @@ td.bad{color:var(--ambt);font-weight:700}
 .status .dot{color:var(--bad);font-weight:800;font-size:14px;display:flex;align-items:center;gap:8px}
 .status .dot.ok{color:var(--ok)}
 .status .demo{margin-left:auto;max-width:44ch;text-align:right;line-height:1.4}
+.ctl{display:flex;flex-wrap:wrap;gap:12px 22px;align-items:flex-end;padding:12px 18px 14px;overflow:visible}
+.fld{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;color:var(--muted)}
+.fld input{font:14px var(--font);font-weight:400;border:1px solid var(--line);background:var(--soft);color:var(--text);border-radius:10px;padding:9px 12px}
+.cbtn{border:1px solid var(--line);background:var(--soft);color:var(--text);border-radius:10px;padding:9px 16px;font-size:14px;font-weight:600;min-width:120px}
+.cbtn.primary{background:var(--text);color:var(--surface);border-color:var(--text);font-weight:700}
+.cbtn:disabled{opacity:.45;cursor:default}
+.cnote{flex:1;min-width:200px;font-size:12.5px;color:var(--muted);font-weight:400;align-self:flex-end;line-height:1.5}
+.stats{display:flex;flex-wrap:wrap;gap:10px 44px;align-items:center;padding:14px 22px}
+.stat small{display:block;font-size:12px;color:var(--muted)} .stat b{font-size:26px;letter-spacing:-.4px}
+.stat .pbar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:4px}.stat .pbar i{display:block;height:100%;background:var(--ok)}
+.stat em{font-style:normal;font-size:11px;color:var(--muted)}
+.warnbox{margin-left:auto;background:rgba(209,52,47,.10);color:var(--bad);font-size:12px;font-weight:600;border-radius:10px;padding:8px 12px;white-space:pre-line}
+.pblocks{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:10px;padding-bottom:4px}
+.pchart{flex:1 0 300px;min-height:300px}.pchart iframe{height:100%;background:var(--surface)}
+.ptable{flex:0 1 auto;max-height:260px;display:flex;flex-direction:column}
+.pempty{flex:1;display:grid;place-items:center;text-align:center;padding:40px 20px;min-height:260px}
+.pempty h3{margin:0 0 8px;font-size:19px}.pempty p{margin:3px 0;color:var(--muted);font-size:14px;white-space:pre-line}
+.pempty ol{list-style:none;padding:0;margin:14px 0 18px;font-size:14px}.pempty ol li{margin:6px 0}.pempty ol b{color:var(--muted);margin-right:12px}
+.spin{width:54px;height:54px;border-radius:50%;border:5px solid var(--line);border-top-color:var(--text);margin:0 auto 18px;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.sc-name{cursor:pointer;font-weight:500}.sc-name.here{font-weight:700;cursor:default}
+.sc-tag{font-size:11px;background:var(--soft);border-radius:8px;padding:1px 8px;margin-left:7px}
+.sc-x{border:0;background:transparent;color:var(--muted);font-size:12px}
 /* ── 뜨는 창 (앱에서 카드를 누르면 커지는 것) */
 .modal{position:fixed;inset:0;background:rgba(10,12,16,.45);display:grid;place-items:center;z-index:20;padding:20px}
 .sheet{background:var(--surface);color:var(--text);border-radius:18px;width:min(1100px,100%);max-height:90vh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,.28);animation:pop .28s cubic-bezier(.2,.8,.2,1)}
@@ -146,11 +169,10 @@ td.bad{color:var(--ambt);font-weight:700}
     <button class="back" id="back" aria-label="개요로 돌아가기" hidden>←</button>
     <div class="ttl"><small id="crumb">조류계산</small><h1 id="title">결과 개요</h1></div>
     <div class="grow"></div>
-    <label class="pick" id="p-scen">시나리오 <select id="scen"></select></label>
     <label class="pick" id="p-grid">표 <select id="dtab"></select></label>
     <label class="pick" id="p-bus">버스 <select id="bus"></select></label>
     <div class="pick" id="p-hour"><label for="hour">시간</label><button class="step" id="h-prev" aria-label="앞 시각">◀</button><select id="hour"></select><button class="step" id="h-next" aria-label="다음 시각">▶</button></div>
-    <div class="pick" id="p-method">해법 <b id="f-method" style="color:var(--text);font-size:14px;padding:4px 6px">Newton-Raphson</b></div>
+    <label class="pick" id="p-method">해법 <select id="method"><option value="nr">Newton-Raphson</option><option value="gs">Gauss-Seidel</option></select></label>
   </div>
   <div class="view" id="view"><p class="note">결과를 불러오는 중입니다…</p></div>
   <div class="status" id="status"></div>
@@ -164,9 +186,10 @@ td.bad{color:var(--ambt);font-weight:700}
 //   앱(HOST) — 주소 끝에 ?host : 값은 앱이 `__load()` 로 넣고, 누른 것은 `unigrid:host:…` 로 앱에 알린다.
 //   사이트    — 옆의 data.json · detail.json · screens.json · scen.json 을 읽는다(앱이 미리 계산한 값).
 const HOST=new URLSearchParams(location.search).has('host'), hostSend=m=>console.log('unigrid:host:'+m);
-const WEB_OWNED=['overview','details','dynamic','dynamic-details','check'];   // 앱에서 이 화면들만 웹이 맡는다 — 나머지는 아직 Qt 화면
+const WEB_OWNED=['overview','details','dynamic','dynamic-details','check'];   // 값이 이미 들어 있어 웹이 혼자 그리는 화면
+const SERVER=['compare','curve','scenario'];     // 내용(P)을 앱이 만들어 넘기는 화면 — 사이트는 미리 만든 P 를 읽는다
 let DATA=null, DET=null, JS=null, SCN=null;
-const ST={route:'overview', hour:0, bus:0, gtab:'volt', gsub:0, dtab:0, scen:0, rtab:'AC 결과', find:''};
+const ST={route:'overview', hour:0, bus:0, gtab:'volt', gsub:0, dtab:0, rtab:'AC 결과', find:'', page:null, ptab:'', pvar:{}};
 const ROUTES={overview:['조류계산','결과 개요'],details:['조류계산','결과 · 그래프와 표'],dynamic:['조류계산','결과 개요 · 다이나믹'],
   'dynamic-details':['조류계산','결과 · 다이나믹 그래프와 표'],compare:['조류계산','결과 · 비교'],check:['조류계산','점검'],data:['조류계산','계통 데이터'],
   scenario:['해석','시나리오'],curve:['해석','PV·QV 곡선']};
@@ -201,18 +224,16 @@ function render(){
   if(r==='overview')V.append(frame(JS.snap,DATA.snap[ST.hour],'fill'));
   else if(r==='check')V.append(frame(JS.check,DATA.check[ST.hour],'fill'));
   else if(r==='dynamic')V.append(frame(JS.dyn,DATA.dyn,'fill'));
-  else if(r==='compare')V.append(frame(CMP_JS,{S:SCN.scen,case:SCN.scen_case},'fill'));
-  else if(r==='scenario')V.append(frame(SCEN_JS,{S:SCN.scen,k:ST.scen,case:SCN.scen_case},'fill'));
-  else if(r==='curve')V.append(frame(CURVE_JS,{cv:SCN.curve},'fill'));
+  else if(SERVER.includes(r))serverView(V,pageModel(r));
   else if(r==='data')gridView(V);
   else detailsView(V,r==='dynamic-details');
   // 제목 줄 · 메뉴 · 상태 줄
   $('crumb').textContent=ROUTES[r][0]; $('title').textContent=ROUTES[r][1]; document.title='UNIGRID 시연 — '+ROUTES[r][1];
   $('back').hidden=!r.endsWith('details');
-  $('p-hour').hidden=!['overview','details','check','dynamic-details'].includes(r)||DATA.n_t<2;
+  $('p-hour').hidden=!(['overview','details','check','dynamic-details'].includes(r)||(SERVER.includes(r)&&pageModel(r).needs_hour))||DATA.n_t<2;
   $('p-bus').hidden=!(r==='dynamic-details'&&ST.gtab!=='freq'&&ST.gtab!=='topo');
-  $('p-grid').hidden=r!=='data'; $('p-scen').hidden=r!=='scenario'; $('p-method').hidden=['data','curve'].includes(r);
-  $('hour').value=ST.hour; $('bus').value=ST.bus; $('dtab').value=ST.dtab; $('scen').value=ST.scen;
+  $('p-grid').hidden=r!=='data'; $('p-method').hidden=['data','curve'].includes(r);
+  $('hour').value=ST.hour; $('bus').value=ST.bus; $('dtab').value=ST.dtab;
   const group=['overview','details','dynamic','dynamic-details','compare'].includes(r);
   for(const b of document.querySelectorAll('.nav')){const on=b.dataset.group?group:b.dataset.go===r; on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')}
   const mode=r.startsWith('dynamic')?'dynamic':r==='compare'?'compare':group?'snapshot':'';
@@ -247,20 +268,37 @@ function detailsView(V,dyn){
   // 아래 표
   const names=Object.keys(DET.tables).filter(n=>DET.tables[n].hours[ST.hour].length);
   if(!names.includes(ST.rtab))ST.rtab=names[0];
-  const T=DET.tables[ST.rtab], hide=new Set(['Vmin[pu]','Vmax[pu]']), H=T.heads, keep=H.map((h,i)=>hide.has(h)?-1:i).filter(i=>i>=0);
+  const T=DET.tables[ST.rtab], H=T.heads, vis=colsOf(ST.rtab), keep=H.map((h,i)=>vis.has(h)?i:-1).filter(i=>i>=0);
   const iV=H.indexOf('VM[pu]'), iLo=H.indexOf('Vmin[pu]'), iHi=H.indexOf('Vmax[pu]'), iL=H.indexOf('Loading[%]');
   const isBad=r=>iL>=0?r[iL]>100:(iV>=0&&iLo>=0&&(r[iV]>r[iHi]+1e-9||r[iV]<r[iLo]-1e-9));
   const want=ST.find.split(/[\s,]+/).filter(Boolean), idc=ST.rtab==='선로 조류'?[0,1]:[0];
   const all=T.hours[ST.hour], rows=want.length?all.filter(r=>idc.some(i=>want.includes(String(r[i])))):all, nbad=all.filter(isBad).length;
   const p=el(`<div class="panel tablepanel"><div class="tbar"><div class="seg">${names.map(n=>`<button aria-pressed="${n===ST.rtab}" data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div>
     <span class="count">${ST.hour+1} H</span><span style="flex:1"></span>
-    <input id="find" type="search" placeholder="버스 번호로 찾기 — 예: 106 107" value="${esc(ST.find)}" aria-label="버스 번호로 찾기"><span class="count">${rows.length}줄</span></div>
+    <input id="find" type="search" placeholder="버스 번호로 찾기 — 예: 106 107" value="${esc(ST.find)}" aria-label="버스 번호로 찾기"><span class="count">${rows.length}줄</span><button class="cbtn" id="colpick" style="min-width:0;padding:8px 14px">열 선택</button></div>
     ${nbad?`<div class="legend"><i></i>빨강 = ${ST.rtab==='선로 조류'?'부하율이 100 % 를 넘은 선로':'전압이 한계를 벗어난 버스'} ${nbad}곳</div>`:''}
     <div class="scroll"><table><thead><tr>${keep.map(i=>`<th>${esc(H[i])}</th>`).join('')}</tr></thead><tbody>${
       rows.map(r=>`<tr class="${isBad(r)?'bad':''}">${keep.map(i=>`<td>${r[i]==null?'—':r[i]}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${keep.length}" style="text-align:left;color:var(--muted)">찾는 번호의 줄이 없습니다</td></tr>`}</tbody></table></div></div>`);
   p.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{ST.rtab=b.dataset.n;ST.find='';render()});
   p.querySelector('#find').onchange=e=>{ST.find=e.target.value.trim();render()};
+  p.querySelector('#colpick').onclick=colSheet;
   V.append(p);
+}
+// 「열 선택」 — 표마다 보일 열을 고른다. 고른 것은 이 컴퓨터에 기억한다.
+function colsOf(name){
+  const T=DET.tables[name]; let saved=null; try{saved=JSON.parse(localStorage.getItem('unigrid-cols')||'{}')[name]}catch(e){}
+  const ok=Array.isArray(saved)&&saved.some(h=>T.heads.includes(h));
+  return new Set(ok?saved:T.heads.filter((h,i)=>T.show?T.show[i]:true));
+}
+function colSheet(){
+  const name=ST.rtab, T=DET.tables[name], vis=colsOf(name);
+  const d=el(`<div><p>보일 열을 고릅니다. 첫 열은 어느 줄인지 알아야 해서 늘 보입니다.</p><div class="act">${T.heads.map((h,i)=>
+    `<label style="display:flex;gap:10px;align-items:center;font-size:14px"><input type="checkbox" value="${esc(h)}" ${vis.has(h)?'checked':''} ${i===0?'disabled':''}>${esc(h)}</label>`).join('')}</div></div>`);
+  d.querySelectorAll('input').forEach(c=>c.onchange=()=>{
+    const now=[...d.querySelectorAll('input:checked')].map(x=>x.value);
+    try{const all=JSON.parse(localStorage.getItem('unigrid-cols')||'{}');all[name]=now;localStorage.setItem('unigrid-cols',JSON.stringify(all))}catch(e){}
+    render(); });
+  sheet(`열 선택 — ${name}`,d,{small:true});
 }
 function gridView(V){
   const g=DET.grids[ST.dtab];
@@ -311,10 +349,10 @@ function workbook(){
     DATA.snap.map((s,k)=>[`${k+1}H`,s.n_v,s.n_l,s.n_near,s.vmin_all,s.vmax_all,s.top?+s.top[0].toFixed(2):null,s.top?s.top[1]:'',s.iters])));
   for(const n in DET.tables){const T=DET.tables[n];if(T.hours[h].length)add(`${n} ${h+1}H`,[T.heads].concat(T.hours[h]))}
   add(`살펴볼 곳 ${h+1}H`,[['상태','종류','대상','값','한계','넘은 양·여유']].concat(DATA.snap[h].work.map(r=>r.slice(0,6))));
-  const S=SCN.scen.filter(s=>s.hours);
-  add('시나리오 비교',[['시나리오','바꾼 것','전압 위반','과부하 선로','최저 전압[pu]','최고 전압[pu]','최대 부하율[%]']].concat(
-    S.map(s=>{const q=s.hours[0];return [s.name,s.what,q.n_v,q.n_l,q.vmin,q.vmax,q.top?+q.top[0].toFixed(2):null]})));
-  const cv=SCN.curve; add('PV 곡선',[['λ','합계 부하[MW]'].concat(cv.buses.map(b=>`버스 ${b} [pu]`))].concat(cv.lam.map((l,j)=>[l,cv.load_MW[j]].concat(cv.buses.map(b=>cv.v[b][j])))));
+  for(const r of SERVER)for(const v in (SCN.pages[r]||{})){const P=SCN.pages[r][v];
+    (P.tabs||[{name:r,blocks:P.blocks||[]}]).forEach(t=>t.blocks.concat(P.after||[]).forEach(b=>{
+      if(b.type==='table')add(`${v} ${t.name}`,[b.heads].concat(b.rows));
+      if(b.type==='scen'&&!wb.SheetNames.includes('시나리오'))add('시나리오',[['이름','바꾼 것','전압 최저','원본 대비']].concat(b.rows.map(x=>[x.name,x.what,x.vmin,x.d])))}))}
   return wb;
 }
 async function exportXlsx(){
@@ -334,7 +372,7 @@ async function exportPng(){
 }
 function exportSheet(){
   const d=el(`<div><p>앱의 「내보내기」 처럼 무엇을 받을지 고릅니다. 지금 시각은 <b>${ST.hour+1} H</b> 입니다.</p><div class="act">
-    <button id="ex-x">결과 표 — 엑셀 (.xlsx)<small>시각별 요약 · ${ST.hour+1} H 의 AC · DC 결과 · 선로 조류 · 살펴볼 곳 · 시나리오 비교 · PV 곡선</small></button>
+    <button id="ex-x">결과 표 — 엑셀 (.xlsx)<small>시각별 요약 · ${ST.hour+1} H 의 AC · DC 결과 · 선로 조류 · 살펴볼 곳 · 비교 표 · 시나리오</small></button>
     <button id="ex-p">지금 화면의 그래프 — 그림 (.png)<small>화면에 보이는 그래프를 한 장으로 모아 받습니다</small></button></div></div>`);
   d.querySelector('#ex-x').onclick=()=>{closeSheet();exportXlsx()}; d.querySelector('#ex-p').onclick=()=>{closeSheet();exportPng()};
   sheet('내보내기 — 무엇을 받을까요?',d,{small:true});
@@ -342,7 +380,7 @@ function exportSheet(){
 
 // ── 길 찾기 · 조작
 function go(r){if(!ROUTES[r])r='overview';
-  if(HOST&&!WEB_OWNED.includes(r))return hostSend('nav:'+r);      // 아직 Qt 가 맡은 화면 — 앱이 그 화면으로 바꾼다
+  if(HOST&&!WEB_OWNED.includes(r))return hostSend('nav:'+r);      // 앱이 내용을 만드는 화면 · 아직 Qt 인 화면(계통 데이터) — 앱에 맡긴다
   if(location.hash.slice(1)===r){ST.route=r;render()} else location.hash=r}
 addEventListener('hashchange',()=>{if(!DATA)return;const r=location.hash.slice(1);ST.route=ROUTES[r]?r:'overview';closeSheet();render();scrollTo(0,0)});
 addEventListener('message',e=>{
@@ -351,12 +389,12 @@ addEventListener('message',e=>{
   else if(p[0]==='card')card(p[1]);
   else if(p[0]==='line')line(p[1],p[2]);
   else if(p[0]==='details')go(ST.route.startsWith('dynamic')?'dynamic-details':'details');
-  else if(p[0]==='scen'){ST.scen=+p[1];render()}
   else if(p[0]==='esc')closeSheet();
 });
 function setHour(k){ST.hour=(k+DATA.n_t)%DATA.n_t;render()}
 $('hour').onchange=e=>setHour(+e.target.value); $('h-prev').onclick=()=>setHour(ST.hour-1); $('h-next').onclick=()=>setHour(ST.hour+1);
-$('bus').onchange=e=>{ST.bus=+e.target.value;render()}; $('dtab').onchange=e=>{ST.dtab=+e.target.value;render()}; $('scen').onchange=e=>{ST.scen=+e.target.value;render()};
+$('bus').onchange=e=>{ST.bus=+e.target.value;render()}; $('dtab').onchange=e=>{ST.dtab=+e.target.value;render()};
+$('method').onchange=e=>{if(HOST)hostSend('act:method:'+e.target.value);else{e.target.value=DET.info.method||'nr';toast('시연에서는 해법을 바꿀 수 없습니다 — 앱에서 합니다')}};
 $('back').onclick=()=>go(ST.route==='dynamic-details'?'dynamic':'overview');
 for(const b of document.querySelectorAll('[data-go]'))b.onclick=()=>go(b.dataset.go);
 $('mclose').onclick=closeSheet; $('modal').addEventListener('mousedown',e=>{if(e.target.id==='modal')closeSheet()});
@@ -375,91 +413,77 @@ function theme(t){document.documentElement.dataset.theme=t;try{localStorage.setI
 $('th-light').onclick=()=>theme('light'); $('th-dark').onclick=()=>theme('dark');
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(!document.documentElement.dataset.theme)render()});
 
-// ── 시나리오 · 비교 · PV·QV 곡선 화면 (앱이 미리 푼 결과)
-const SCEN_JS=`
-W.classList.add('half');
-const S=D.S, k=D.k, x=S[k], h=x.hours[0];
-kpis([[null,'수렴',null,'',x.converged?'풀림':'못 풂',!x.converged,x.converged?'✓':'!',x.converged],
- [null,'전압 위반',h.n_v,'곳','근접 '+h.n_near,h.n_v>0,'↕',!h.n_v],
- [null,'과부하 선로',h.n_l,'곳',h.top?'최대 '+h.top[0].toFixed(0)+' %':'정격 없음',h.n_l>0,'≡',!h.n_l],
- [null,'버스 전압 범위',null,'',h.vmin.toFixed(3)+' – '+h.vmax.toFixed(3)+' pu',false,'∿',true]]);
-document.querySelector('.kpis .card .v').innerHTML='<span style="font-size:22px">'+x.name+'</span>';
-const lc=add(el('<div class="card"><div class="head"><h3>시나리오</h3><span class="sub">'+D.case+' · 한 시각 · 누르면 그 시나리오</span></div></div>'));
-lc.insertAdjacentHTML('beforeend','<table><thead><tr><th>이름</th><th>바꾼 것</th><th>전압 위반</th><th>과부하</th><th>최대 부하율</th></tr></thead><tbody>'+
-  S.map((s,i)=>{const q=s.hours?s.hours[0]:null;return '<tr data-i="'+i+'" style="cursor:pointer'+(i===k?';font-weight:700':'')+'"><td style="animation-delay:'+(300+i*80)+'ms">'+(i===k?'▶ ':'')+s.name+
-   '</td><td style="animation-delay:'+(300+i*80)+'ms">'+s.what+'</td><td style="animation-delay:'+(300+i*80)+'ms">'+(q?q.n_v:'—')+'</td><td style="animation-delay:'+(300+i*80)+'ms">'+(q?q.n_l:'—')+
-   '</td><td style="animation-delay:'+(300+i*80)+'ms">'+(q&&q.top?q.top[0].toFixed(1)+' %':'—')+'</td></tr>'}).join('')+'</tbody></table>');
-lc.querySelectorAll('tr[data-i]').forEach(r=>r.onclick=()=>send('scen:'+r.dataset.i));
-const vc=add(el('<div class="card"><div class="head"><h3>넘은 곳 · '+x.name+'</h3><span class="sub">넘은 비율이 큰 것부터</span></div></div>'));
-const rows=h.rows.map((r,i,a)=>['넘음'].concat(r.slice(0,5)).concat([a.length-i]));   // 줄은 넘은 비율 순 — 막대 길이는 그 순위
-if(rows.length)vc.append(violTable(rows,{n:12})); else vc.insertAdjacentHTML('beforeend',empty('✓','넘은 곳이 없습니다','모든 버스 · 선로가 한계 안'));
-const bc=add(el('<div class="card" style="grid-column:1/-1"><div class="head"><h3>버스 전압 · '+x.name+'</h3><span class="sub">점에 올리면 값 · 휠 확대</span></div><div id="v" class="chart" style="height:300px"></div></div>'));
-const B={names:x.buses.map(b=>b.split(' ')[1]),kind:x.buses.map(b=>b.split(' ')[0]),vm:h.vm,lo:x.lo,hi:x.hi};
-bc.classList.add('dark');voltChart('v',B);`;
-
-const CMP_JS=`
-W.classList.add('half');
-const S=D.S.filter(s=>s.hours), H=S.map(s=>s.hours[0]), COL=['#15171c','#f5a300','#1f6fd0'].map((c,i)=>i===0&&DK?'#f1f2f4':c);
-const c1=add(el('<div class="card" style="grid-column:1/-1"><div class="head"><h3>버스 전압 — 시나리오 셋을 겹쳐서</h3><span class="sub">'+D.case+' · 한 시각 · 범례를 누르면 숨김</span></div><div id="a" class="chart" style="height:300px"></div></div>'));
-const names=S[0].buses;
-const ca=chart('a');ca.setOption({animationDuration:900,legend:{top:0,textStyle:{color:C.muted},data:S.map(s=>s.name).concat(['한계'])},grid:{left:50,right:16,top:34,bottom:40},
-  tooltip:{trigger:'axis',confine:true},dataZoom:[{type:'inside'}],
-  xAxis:{type:'category',data:names.map(n=>n.split(' ')[1]),axisLabel:{color:C.muted,fontSize:10}},
-  yAxis:{type:'value',scale:true,axisLabel:{color:C.muted,fontSize:10},splitLine:{lineStyle:{color:css.hair}}},
-  series:S.map((s,i)=>({type:'line',name:s.name,data:H[i].vm,symbolSize:5,lineStyle:{width:1.6,color:COL[i]},itemStyle:{color:COL[i]},animationDelay:j=>j*8+i*200}))
-   .concat([{type:'line',name:'한계',data:S[0].hi,step:'middle',symbol:'none',lineStyle:{type:'dashed',color:'#8a94a3',width:1}},
-            {type:'line',name:'한계 ',data:S[0].lo,step:'middle',symbol:'none',lineStyle:{type:'dashed',color:'#8a94a3',width:1}}])});
-stop('a');
-const keys=Object.keys(H[0].loads).map(k=>[k,Math.max(...H.map(h=>h.loads[k]??0))]).sort((a,b)=>b[1]-a[1]).slice(0,14).map(r=>r[0]);
-const c2=add(el('<div class="card"><div class="head"><h3>선로 부하율 — 무거운 14개</h3><span class="sub">세 시나리오 중 가장 높은 값 순</span></div><div id="b" class="chart" style="height:340px"></div></div>'));
-const cb=chart('b');cb.setOption({animationDuration:800,legend:{top:0,textStyle:{color:C.muted}},grid:{left:66,right:20,top:34,bottom:24},
-  tooltip:{trigger:'axis',axisPointer:{type:'shadow'},confine:true},
-  yAxis:{type:'category',data:keys.slice().reverse(),axisLabel:{color:C.muted,fontSize:10}},
-  xAxis:{type:'value',axisLabel:{color:C.muted,fontSize:10,formatter:'{value}%'},splitLine:{lineStyle:{color:css.hair}}},
-  series:S.map((s,i)=>({type:'bar',name:s.name,data:keys.slice().reverse().map(k=>H[i].loads[k]==null?null:+H[i].loads[k].toFixed(1)),
-    itemStyle:{color:COL[i],borderRadius:[0,3,3,0]},barGap:'15%',animationDelay:j=>j*30+i*120,
-    markLine:i===0?{symbol:'none',silent:true,data:[{xAxis:100}],lineStyle:{color:D.amb,type:'dashed'},label:{formatter:'100%',color:C.muted}}:undefined}))});
-stop('b');
-const c3=add(el('<div class="card"><div class="head"><h3>위반 수</h3><span class="sub">전압 위반 · 과부하 선로</span></div><div id="c" class="chart" style="height:340px"></div></div>'));
-const cc=chart('c');cc.setOption({animationDuration:800,legend:{top:0,textStyle:{color:C.muted}},grid:{left:40,right:16,top:34,bottom:40},tooltip:{trigger:'axis',confine:true},
-  xAxis:{type:'category',data:S.map(s=>s.name),axisLabel:{color:C.text,fontSize:11}},yAxis:{type:'value',minInterval:1,axisLabel:{color:C.muted},splitLine:{lineStyle:{color:css.hair}}},
-  series:[{type:'bar',name:'전압 위반',data:H.map(h=>h.n_v),itemStyle:{color:'#f5a300',borderRadius:[4,4,0,0]},label:{show:true,position:'top',color:C.text}},
-          {type:'bar',name:'과부하 선로',data:H.map(h=>h.n_l),itemStyle:{color:DK?'#c9ced6':'#2e3d57',borderRadius:[4,4,0,0]},label:{show:true,position:'top',color:C.text}}]});
-stop('c');`;
-
-const CURVE_JS=`
-W.classList.add('half');
-const V=D.cv, stopKo={lambda_returned_near_zero:'코를 지나 λ 가 0 근처로 돌아와 멈춤'}[V.stop]||V.stop, k=V.nose;
-kpis([[null,'코 끝 λ',null,'','부하를 지금의 '+(1+V.lam_crit).toFixed(3)+' 배까지',false,'λ',true],
- [null,'코 끝 합계 부하',null,'','늘린 버스 '+V.load_buses.length+'곳의 합계',false,'MW',true],
- [null,'걸음',V.lam.length,'번',stopKo,false,'↝',true],
- [null,'한계에 걸린 발전기 버스',V.switched.length,'곳',V.switched.length?'버스 '+V.switched.join(' · '):'없음',V.switched.length>0,'⚙',!V.switched.length]]);
-const vs=document.querySelectorAll('.kpis .card .v');
-vs[0].innerHTML='<span>'+V.lam_crit.toFixed(3)+'</span>'; vs[1].innerHTML='<span>'+V.nose_MW.toFixed(1)+'</span> <small style="font-size:15px">MW</small>';
-const low=V.buses.slice().sort((a,b)=>V.v[a][k]-V.v[b][k]), show=new Set(low.slice(0,4));
-const c=add(el('<div class="card" style="grid-column:1/-1"><div class="head"><h3>PV 곡선 — '+V.case+'</h3><span class="sub">가로 = 늘린 버스 합계 부하 · 세로 = 버스 전압 · 코 끝 전압이 낮은 4곳만 먼저 · 범례로 더 보기</span></div><div id="p" class="chart" style="height:420px"></div></div>'));
-const PAL=['#d1342f','#1f6fd0','#1f9d55','#b8860b','#8b3fb0','#0f8f8f','#c25b1e','#5566aa'];
-const ch=chart('p');ch.setOption({animationDuration:1200,legend:{type:'scroll',top:0,textStyle:{color:C.muted},selected:Object.fromEntries(V.buses.map(b=>['버스 '+b,show.has(b)]))},
-  grid:{left:56,right:24,top:36,bottom:46},tooltip:{trigger:'axis',confine:true,valueFormatter:v=>v==null?'—':v.toFixed(4)+' pu'},dataZoom:[{type:'inside'}],
-  xAxis:{type:'value',name:'합계 부하 [MW]',nameLocation:'middle',nameGap:28,nameTextStyle:{color:C.muted},axisLabel:{color:C.muted},splitLine:{lineStyle:{color:css.hair}}},
-  yAxis:{type:'value',scale:true,name:'전압 [pu]',nameTextStyle:{color:C.muted},axisLabel:{color:C.muted},splitLine:{lineStyle:{color:css.hair}}},
-  series:V.buses.map((b,i)=>({type:'line',name:'버스 '+b,showSymbol:false,data:V.load_MW.map((x,j)=>[x,V.v[b][j]]),
-    lineStyle:{width:1.8,color:PAL[i%PAL.length]},itemStyle:{color:PAL[i%PAL.length]},
-    markPoint:{symbol:'circle',symbolSize:9,label:{show:false},data:[{coord:[V.load_MW[k],V.v[b][k]],name:'코 끝'}]}}))
-   .concat([{type:'line',name:'코 끝',data:[],markLine:{symbol:'none',silent:true,lineStyle:{color:D.amb,type:'dashed'},
-     label:{formatter:'코 끝 '+V.nose_MW.toFixed(1)+' MW',color:C.muted},data:[{xAxis:V.load_MW[k]}]}}])});
-stop('p');`;
+// ── 앱이 내용(P)을 만드는 화면 — 비교 · PV·QV 곡선 · 시나리오. 조작 줄 · 숫자 줄 · 탭 · 그래프 · 표 · 안내를 P 대로 그린다.
+function pageModel(r){
+  if(HOST)return ST.page||{blocks:[{type:'busy',title:'불러오는 중입니다…',text:''}]};
+  const P=SCN.pages[r]||{}, ks=Object.keys(P); return P[ST.pvar[r]]||P[ks[0]]||{blocks:[]};
+}
+function act(name,val,node){
+  if(HOST){let rect='';if(node){const r=node.getBoundingClientRect();rect=`:${r.left|0},${r.top|0},${r.width|0},${r.height|0}`}
+    return hostSend(`act:${name}:${encodeURIComponent(val??'')}${rect}`)}
+  const P=SCN.pages[ST.route]||{};
+  if((name==='axis'||name==='curve_x')&&P[val]){ST.pvar[ST.route]=val;ST.ptab='';return render()}
+  if(name==='nav_data')return go('data');
+  toast('시연에서는 바꿀 수 없습니다 — 앱에서 합니다');
+}
+function ctlEl(k){
+  if(k.type==='space')return el('<span style="flex:1"></span>');
+  if(k.type==='note')return el(`<div class="cnote">${esc(k.text)}</div>`);
+  if(k.type==='seg'){const e=el(`<div class="fld">${esc(k.label||'')}<div class="seg">${k.options.map(o=>`<button aria-pressed="${o[0]===k.value}" data-v="${esc(o[0])}">${esc(o[1])}</button>`).join('')}</div></div>`);
+    e.querySelectorAll('button').forEach(b=>b.onclick=()=>act(k.act,b.dataset.v));return e}
+  if(k.type==='text'){const e=el(`<label class="fld">${esc(k.label||'')}<input type="text" value="${esc(k.value||'')}" placeholder="${esc(k.placeholder||'')}" title="${esc(k.tip||'')}" style="width:${k.w||200}px"></label>`);
+    const i=e.querySelector('input'); i.onchange=()=>act(k.act,i.value.trim()); return e}
+  const e=el(`<div class="fld">${esc(k.label||'')}<button class="cbtn ${k.primary?'primary':''}" title="${esc(k.tip||'')}" ${k.disabled?'disabled':''}>${esc(k.text)}</button></div>`);
+  const b=e.querySelector('button'); b.onclick=()=>act(k.act,'',b); return e;
+}
+function blockEl(b){
+  if(b.type==='chart'){const d=el('<div class="panel pchart"></div>');d.append(frame(JS.spec,{spec:b.spec}));return d}
+  if(b.type==='table'){const bad=new Set((b.bad||[]).map(x=>x.join(',')));
+    return el(`<div class="panel ptable"><div class="scroll"><table><thead><tr>${b.heads.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${
+      b.rows.map((r,i)=>`<tr>${r.map((x,j)=>`<td class="${bad.has(i+','+j)?'bad':''}">${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`)}
+  if(b.type==='busy')return el(`<div class="panel pempty"><div><div class="spin"></div><h3>${esc(b.title)}</h3><p>${esc(b.text||'')}</p></div></div>`);
+  if(b.type==='steps'){const e=el(`<div class="panel pempty"><div><h3>${esc(b.title)}</h3><p>${esc(b.text)}</p><ol>${b.steps.map((t,i)=>`<li><b>${i+1}</b>${esc(t)}</li>`).join('')}</ol>
+    <button class="cbtn primary">${esc(b.button.text)}</button></div></div>`); e.querySelector('button').onclick=()=>act(b.button.act,''); return e}
+  if(b.type==='scen'){
+    const e=el(`<div class="panel" style="padding:14px 18px"><div class="tbar" style="padding:0 0 8px"><b style="font-size:15px">시나리오 ${b.count}</b><span style="flex:1"></span><span class="count">이름을 누르면 그 결과를 봅니다 · 두 번 누르면 이름을 고칩니다</span></div>
+      <div class="scroll"><table><thead><tr><th style="text-align:left">겹쳐 그리기</th><th style="text-align:left">이름</th><th style="text-align:left"></th><th>전압 최저</th><th>원본 대비</th><th></th></tr></thead><tbody>${
+      b.rows.map(r=>`<tr data-i="${r.i}"><td style="text-align:left">${r.solved?`<input type="checkbox" ${r.checked?'checked':''} title="비교 → 시나리오끼리 에서 이 시나리오를 함께 그립니다" aria-label="${esc(r.name)} 겹쳐 그리기">`:'—'}</td>
+        <td style="text-align:left"><span class="sc-name ${r.here?'here':''}" title="${esc(r.what)}">${esc(r.name)}</span>${r.here?'<span class="sc-tag">지금 보는 것</span>':''}</td>
+        <td style="text-align:left;color:var(--bad);font-weight:600">${esc(r.error)}</td><td>${esc(r.vmin)}</td><td class="${r.worse?'bad':''}" title="원본 대비 전압 최저 변화">${esc(r.d)}</td>
+        <td>${r.base?'':'<button class="sc-x" title="이 시나리오를 목록에서 지웁니다 (계통은 안 건드립니다)">지우기</button>'}</td></tr>`).join('')}</tbody></table></div></div>`);
+    e.querySelectorAll('tr[data-i]').forEach(tr=>{const i=tr.dataset.i, nm=tr.querySelector('.sc-name'), cb=tr.querySelector('input'), x=tr.querySelector('.sc-x');
+      let t=null; if(!nm.classList.contains('here'))nm.onclick=()=>{clearTimeout(t);t=setTimeout(()=>act('scen_show',i),260)};
+      nm.ondblclick=()=>{clearTimeout(t);act('scen_rename',i)}; if(cb)cb.onchange=()=>act('scen_overlay',i+'|'+(cb.checked?1:0)); if(x)x.onclick=()=>act('scen_drop',i)});
+    return e}
+  return el(`<div class="panel pempty"><div><h3>${esc(b.title||'')}</h3><p>${esc(b.text||'')}</p></div></div>`);
+}
+function serverView(V,P){
+  if(P.note)V.append(el(`<p class="note" style="padding:0 4px">${esc(P.note)}</p>`));
+  if(P.controls&&P.controls.length){const c=el('<div class="panel ctl"></div>');P.controls.forEach(k=>c.append(ctlEl(k)));V.append(c)}
+  if(P.stats){const c=el(`<div class="panel stats">${P.stats.map(x=>`<div class="stat"><small>${esc(x.k)}</small><b>${esc(x.v)}</b>${
+      x.bar!=null?`<div class="pbar"><i style="width:${Math.round(x.bar*100)}%"></i></div>`:''}${x.sub?`<em>${esc(x.sub)}</em>`:''}</div>`).join('')}${P.warn?`<div class="warnbox">${esc(P.warn)}</div>`:''}</div>`);V.append(c)}
+  let blocks=P.blocks||[];
+  if(P.tabs&&P.tabs.length){
+    const cur=P.tabs.find(t=>t.name===ST.ptab)||P.tabs[0]; blocks=cur.blocks;
+    const bar=el(`<div class="tabs" role="tablist">${P.tabs.map(t=>`<button class="tab" role="tab" aria-selected="${t===cur}" data-n="${esc(t.name)}">${esc(t.name)}</button>`).join('')}
+      <span style="flex:1"></span>${P.corner?`<button class="cbtn" style="min-width:0">${esc(P.corner.text)}</button>`:''}</div>`);
+    bar.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{ST.ptab=b.dataset.n;render()});
+    const cb=bar.querySelector('.cbtn'); if(cb)cb.onclick=()=>act(P.corner.act,'',cb);
+    V.append(bar);
+  }
+  const w=el('<div class="pblocks"></div>'); blocks.concat(P.after||[]).forEach(b=>w.append(blockEl(b))); V.append(w);
+}
 
 function boot(d,det,j,sc,st){
   DATA=d;DET=det;JS=j;SCN=sc;
   const I=det.info; $('f-ac').textContent=I.n_ac; $('f-dc').textContent=I.n_dc; $('f-mva').textContent=I.baseMVA;
-  $('f-case').textContent=I.case||''; $('f-kind').textContent=I.kind||''; $('f-method').textContent=I.method||'Newton-Raphson';
+  $('f-case').textContent=I.case||''; $('f-kind').textContent=I.kind||''; $('method').value=I.method||'nr';
+  const gs=$('method').options[1]; gs.disabled=!!I.gs_why; gs.title=I.gs_why||''; $('method').title=I.gs_why||'';
   $('hour').innerHTML=Array.from({length:d.n_t},(_,k)=>`<option value="${k}">${k+1} H</option>`).join('');
   $('bus').innerHTML=det.buses.map((b,i)=>`<option value="${i}">${esc(b)}</option>`).join('');
   $('dtab').innerHTML=det.grids.map((g,i)=>`<option value="${i}">${esc(g.label)}</option>`).join('');
-  $('scen').innerHTML=sc?sc.scen.map((x,i)=>`<option value="${i}">${esc(x.name)}</option>`).join(''):'';
   if(st){document.documentElement.dataset.theme=st.dark?'dark':'light'; ST.hour=Math.min(st.hour||0,d.n_t-1); ST.bus=st.bus||0; ST.find='';
-    ST.route=WEB_OWNED.includes(st.route)?st.route:'overview'; history.replaceState(null,'','#'+ST.route)}
+    ST.page=st.page||null; ST.route=(WEB_OWNED.includes(st.route)||SERVER.includes(st.route))?st.route:'overview'; history.replaceState(null,'','#'+ST.route)}
   else{let t=null;try{t=localStorage.getItem('unigrid-theme')}catch(e){}
     if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;
     const r=location.hash.slice(1); ST.route=ROUTES[r]?r:'overview'}
@@ -471,7 +495,8 @@ if(HOST){
   window.__load=p=>boot(p.data,p.det,p.js,null,p.state);
   window.__goto=st=>{if(!DATA)return; const dk=!!st.dark; if(darkNow()!==dk){document.documentElement.dataset.theme=dk?'dark':'light';
       $('th-light').setAttribute('aria-pressed',!dk);$('th-dark').setAttribute('aria-pressed',dk)}
-    ST.hour=Math.min(st.hour||0,DATA.n_t-1); ST.bus=st.bus||0; ST.route=WEB_OWNED.includes(st.route)?st.route:'overview';
+    ST.hour=Math.min(st.hour||0,DATA.n_t-1); ST.bus=st.bus||0; ST.page=st.page||null;
+    ST.route=(WEB_OWNED.includes(st.route)||SERVER.includes(st.route))?st.route:'overview';
     history.replaceState(null,'','#'+ST.route); closeSheet(); render()};
   hostSend('ready');
 }else Promise.all(['data.json','detail.json','screens.json','scen.json'].map(f=>fetch(f).then(r=>{if(!r.ok)throw 0;return r.json()})))
