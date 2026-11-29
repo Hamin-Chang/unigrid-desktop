@@ -2685,6 +2685,7 @@ class Proto(QMainWindow):
         self.setMinimumSize(1040, 660)
         self.build()
         self._motion.arm(self)
+        self._sync_web()            # 시작 화면도 웹 (판 2.4 4단계)
 
     # ── 테마 ──
     @property
@@ -5061,6 +5062,16 @@ class Proto(QMainWindow):
         return b
 
     def _warm_done(self, ok):
+        self._warm_failed = not ok
+        try:                                       # 시작 화면(웹)의 「계산 엔진 준비」 표시도 바꾼다
+            import web_ui
+            if web_ui.route_of(self) == "start":
+                web_ui.sync(self)
+        except Exception:
+            pass
+        self._warm_done_qt(ok)
+
+    def _warm_done_qt(self, ok):
         if getattr(self, "warm_dot", None) is None:
             return
         c = self.c
@@ -5099,6 +5110,11 @@ class Proto(QMainWindow):
 
     def set_hot(self, on):
         """끌어온 파일이 창 위에 있을 때 놓는 자리를 밝게."""
+        try:
+            import web_ui
+            web_ui.hot(self, on)
+        except Exception:
+            pass
         if self.dropzone is None:
             return
         c = self.c
@@ -8649,7 +8665,13 @@ class Proto(QMainWindow):
         self.solver = method
         # 앱 2.3 — 오가는 막대 대신 출렁이는 빛 고리(`OrbRing`)
         self.prog = SolvingDialog(self, self.c, self.dark)
-        self.prog.show()
+        try:                                       # 웹 화면이 떠 있으면 웹 화면 위에 「계산 중」 을 띄운다
+            import web_ui
+            web_on = web_ui.busy(self, True)
+        except Exception:
+            web_on = False
+        if not web_on:
+            self.prog.show()
 
         self.thread = SolveThread(path, case, method)
         self.thread.done.connect(self._solved)
@@ -8862,6 +8884,14 @@ class Proto(QMainWindow):
         box.exec()
 
     def _solve_failed(self, msg):
+        try:
+            import web_ui
+            web_ui.busy(self, False)
+        except Exception:
+            pass
+        self._solve_failed_qt(msg)
+
+    def _solve_failed_qt(self, msg):
         if getattr(self, "prog", None) is not None:
             self.prog.close()
         pending = getattr(self, "_pending", None)

@@ -138,8 +138,10 @@ def _web(fn):
             return w
         try:
             import web_overview
-            v = web_overview.spec_view(c, qchart_spec(w))
+            spec = qchart_spec(w)
+            v = web_overview.spec_view(c, spec)
             v._is_chart = True
+            v._spec = spec              # 비추기(`web_ui.mirror`)가 이 그래프를 웹 창에 다시 그릴 때 쓴다
             w.deleteLater()
             return v
         except Exception as exc:

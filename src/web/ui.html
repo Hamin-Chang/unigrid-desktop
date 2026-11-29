@@ -126,6 +126,36 @@ table.grid td.mu{color:var(--muted)}table.grid td.wa{color:var(--bad);font-weigh
 table.grid td.st,table.grid th.st{position:sticky;background:var(--surface);z-index:1}table.grid th.st{z-index:2}
 .sw{border:0;border-radius:8px;padding:5px 12px;font-size:12.5px;font-weight:700;background:var(--soft);color:var(--muted)}
 .sw.on{background:var(--text);color:var(--surface)}
+.mir{display:flex;flex-direction:column;gap:8px}
+.mir .mrow{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}.mir .mrow.end{justify-content:flex-end;margin-top:6px}
+.mir .ml{font-size:13px;color:var(--text);white-space:pre-line;line-height:1.5}.mir .ml.b{font-weight:700}.mir .ml.w{color:var(--bad)}
+.mir input[type=text],.mir input[type=number],.mir select{font:14px var(--font);border:1px solid var(--line);background:var(--soft);color:var(--text);border-radius:9px;padding:7px 10px;min-width:120px}
+.mir input[type=range]{width:min(420px,100%)}
+.mir label.mc{display:flex;gap:8px;align-items:center;font-size:14px}
+.mir .mb{border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:9px;padding:7px 14px;font-size:13.5px;font-weight:600}
+.mir .mb.p{background:var(--text);color:var(--surface);border-color:var(--text)}.mir .mb:disabled{opacity:.45}
+.mir .mbar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;width:180px}.mir .mbar i{display:block;height:100%;background:var(--ok)}
+.mir .mchart{height:min(52vh,460px)}.mir .mchart iframe{height:100%;background:var(--surface)}
+.busy{position:fixed;inset:0;background:rgba(10,12,16,.35);display:grid;place-items:center;z-index:40}
+.busy div{background:var(--surface);color:var(--text);border-radius:18px;padding:28px 40px;text-align:center;font-size:15px;font-weight:600;box-shadow:0 24px 60px rgba(0,0,0,.25)}
+body.startmode{display:block}body.startmode .side,body.startmode .head,body.startmode #cbar,body.startmode #status{display:none!important}
+body.startmode .main{height:100vh;padding:0}
+.start{min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:56px 24px 0;gap:22px}
+.start .sb{display:flex;align-items:center;gap:14px}.start .sb i{width:46px;height:46px;border-radius:13px;background:var(--ink);display:grid;place-items:center}
+.start h1{margin:0;font-size:30px;letter-spacing:.04em}.start .sub{color:var(--muted);font-size:14px}
+.drop{width:min(720px,100%);background:var(--ink);color:#fff;border-radius:22px;padding:34px 28px;text-align:center;border:2px dashed transparent;transition:border-color .15s,transform .15s}
+.drop.hot{border-color:var(--amb);transform:scale(1.01)}
+.drop h2{margin:0 0 10px;font-size:19px}.drop .chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:18px}
+.drop .chip{background:#2c303a;border-radius:8px;padding:4px 10px;font-size:12px;color:#c9ced6}
+.drop .open2{background:#fff;color:#15171c;border:0;border-radius:11px;padding:11px 22px;font-weight:700;font-size:14px}
+.drop .alt{margin-top:14px;font-size:13px;color:#99a1b0}.drop .alt button{background:transparent;border:1px solid #3a3f4b;color:#fff;border-radius:9px;padding:6px 12px;font-weight:600;margin-left:8px}
+.recent{width:min(720px,100%)}.recent small{color:var(--muted);font-size:12px;font-weight:700}
+.recent .card2{background:var(--surface);border:1px solid var(--line);border-radius:16px;margin-top:8px;overflow:hidden}
+.recent button{display:flex;width:100%;align-items:center;gap:12px;border:0;background:transparent;color:var(--text);padding:12px 16px;text-align:left;border-top:1px solid var(--line)}
+.recent button:first-child{border-top:0}.recent button:hover{background:var(--soft)}
+.recent b{font-size:14px}.recent em{font-style:normal;font-size:12px;color:var(--muted)}.recent .kp{margin-left:auto;font-size:11.5px;font-weight:700;background:var(--soft);border-radius:8px;padding:3px 9px}
+.sfoot{margin-top:auto;width:100%;display:flex;align-items:center;gap:16px;padding:12px 22px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+.sfoot .dot.ok{color:var(--ok)}.sfoot .dot.fail{color:var(--bad)}
 /* ── 뜨는 창 (앱에서 카드를 누르면 커지는 것) */
 .modal{position:fixed;inset:0;background:rgba(10,12,16,.45);display:grid;place-items:center;z-index:20;padding:20px}
 .sheet{background:var(--surface);color:var(--text);border-radius:18px;width:min(1100px,100%);max-height:90vh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,.28);animation:pop .28s cubic-bezier(.2,.8,.2,1)}
@@ -200,7 +230,7 @@ table.grid td.st,table.grid th.st{position:sticky;background:var(--surface);z-in
 //   사이트    — 옆의 data.json · detail.json · screens.json · scen.json 을 읽는다(앱이 미리 계산한 값).
 const HOST=new URLSearchParams(location.search).has('host'), hostSend=m=>console.log('unigrid:host:'+m);
 const WEB_OWNED=['overview','details','dynamic','dynamic-details','check'];   // 값이 이미 들어 있어 웹이 혼자 그리는 화면
-const SERVER=['compare','curve','scenario','data'];     // 내용(P)을 앱이 만들어 넘기는 화면 — 사이트는 미리 만든 P 를 읽는다
+const SERVER=['compare','curve','scenario','data','adj','load','start'];     // 내용(P)을 앱이 만들어 넘기는 화면 — 사이트는 미리 만든 P 를 읽는다
 let DATA=null, DET=null, JS=null, SCN=null;
 const ST={route:'overview', hour:0, bus:0, gtab:'volt', gsub:0, rtab:'AC 결과', find:'', page:null, ptab:'', pvar:{}, bar:null, keep:{}};
 const ROUTES={overview:['조류계산','결과 개요'],details:['조류계산','결과 · 그래프와 표'],dynamic:['조류계산','결과 개요 · 다이나믹'],
@@ -232,6 +262,7 @@ const topoOf=()=>frame(JS.topo,{topo:DET.topo,t:ST.hour});
 
 // ── 화면마다
 function render(){
+  if(ST.route==='start'){startView();return}
   if(!DATA)return;
   const r=ST.route, V=$('view'), kp=V.querySelector('[data-keep]');
   if(kp)ST.keep[kp.dataset.keep]=[kp.scrollLeft,kp.scrollTop];      // 다시 그려도 표가 보던 자리에 있게
@@ -333,7 +364,8 @@ function sheet(title,body,{link,small}={}){
   const L=$('mlink'); L.hidden=!link; if(link){L.textContent=link[0];L.onclick=()=>{closeSheet();link[1]()}}
   $('modal').hidden=false; $('mclose').focus();
 }
-function closeSheet(){if($('modal').hidden)return;$('modal').hidden=true;$('mbody').innerHTML='';if(lastFocus&&lastFocus.focus)lastFocus.focus()}
+function closeSheet(){if($('modal').hidden)return;
+  if(DLG){DLG=false;hostSend('dlg:close')}$('modal').hidden=true;$('mbody').innerHTML='';if(lastFocus&&lastFocus.focus)lastFocus.focus()}
 const table=(head,rows,bad)=>`<table><thead><tr>${head.map(h=>`<th style="text-align:left">${h}</th>`).join('')}</tr></thead><tbody>${
   rows.map(r=>`<tr>${r.map(x=>`<td style="text-align:left" class="${bad&&bad(r)?'bad':''}">${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 function card(key){                        // 앱에서 개요 카드를 누르면 그 카드가 커진다 — 여기서도 같은 창
@@ -463,6 +495,7 @@ function ctlEl(k){
 }
 function blockEl(b){
   if(b.type==='grid')return gridEl(b);
+  if(b.type==='mirror'){const d=el('<div class="panel" style="padding:18px 22px"></div>');d.append(mirEl(b.items,(i,v)=>act('panel',i+'|'+v)));return d}
   if(b.type==='chart'){const d=el('<div class="panel pchart"></div>');d.append(frame(JS.spec,{spec:b.spec}));return d}
   if(b.type==='table'){const bad=new Set((b.bad||[]).map(x=>x.join(',')));
     return el(`<div class="panel ptable"><div class="scroll"><table><thead><tr>${b.heads.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${
@@ -500,6 +533,62 @@ function gridEl(b){            // 고치는 표 — 칸 = [글자, 표시, 풍�
     e.querySelectorAll(`tr > :nth-child(${j+1})`).forEach(c=>c.style.left=left+'px');left+=th.offsetWidth}});
   return e;
 }
+// ── 비추기로 받은 Qt 판 · 대화 상자 그리기 — 항목 = 글 · 입력 · 고르개 · 체크 · 단추 · 밀대 · 표 · 그래프 · 줄
+function mirEl(items,out){
+  const box=el('<div class="mir"></div>');
+  const one=it=>{
+    if(it.t==='row'){const r=el(`<div class="mrow ${it.end?'end':''}"></div>`);it.items.forEach(x=>{const e=one(x);if(e)r.append(e)});return r}
+    if(it.t==='label')return el(`<div class="ml ${it.bold?'b':''} ${it.warn?'w':''}" style="font-size:${Math.max(11,Math.min(22,it.size||13))}px" title="${esc(it.tip||'')}">${esc(it.text)}</div>`);
+    if(it.t==='input'){const e=el(`<input type="text" value="${esc(it.value)}" placeholder="${esc(it.ph||'')}" title="${esc(it.tip||'')}" ${it.enabled?'':'disabled'}>`);
+      e.onchange=()=>out(it.id,e.value);e.onkeydown=ev=>{if(ev.key==='Enter')e.blur()};return e}
+    if(it.t==='number'){const e=el(`<input type="number" value="${it.value}" min="${it.min}" max="${it.max}" step="${it.step}" ${it.enabled?'':'disabled'} title="${esc(it.tip||'')}">`);e.onchange=()=>out(it.id,e.value);return e}
+    if(it.t==='combo'){const e=el(`<select ${it.enabled?'':'disabled'} title="${esc(it.tip||'')}">${it.options.map((o,i)=>`<option value="${i}" ${i===it.cur?'selected':''} ${o[1]?'':'disabled'}>${esc(o[0])}</option>`).join('')}</select>`);
+      e.onchange=()=>out(it.id,e.value);return e}
+    if(it.t==='slider'){const e=el(`<input type="range" min="${it.min}" max="${it.max}" step="${it.step||1}" value="${it.value}" ${it.enabled?'':'disabled'} title="${esc(it.tip||'')}">`);e.onchange=()=>out(it.id,e.value);return e}
+    if(it.t==='check'){const e=el(`<label class="mc" title="${esc(it.tip||'')}"><input type="${it.radio?'radio':'checkbox'}" ${it.checked?'checked':''} ${it.enabled?'':'disabled'}>${esc(it.text)}</label>`);
+      const c=e.querySelector('input');c.onchange=()=>out(it.id,c.checked?'1':'0');return e}
+    if(it.t==='btn'){const e=el(`<button class="mb ${it.primary||it.checked?'p':''}" ${it.enabled?'':'disabled'} title="${esc(it.tip||'')}">${esc(it.text)}</button>`);e.onclick=()=>out(it.id,'');return e}
+    if(it.t==='bar')return el(`<div class="mbar"><i style="width:${Math.round(it.frac*100)}%"></i></div>`);
+    if(it.t==='table')return el(`<div class="panel" style="max-height:320px;overflow:auto"><table><thead><tr>${it.heads.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${
+      it.rows.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`);
+    if(it.t==='chart'){const d=el('<div class="mchart panel"></div>');d.append(frame(JS.spec,{spec:it.spec}));return d}
+    return null};
+  items.forEach(x=>{const e=one(x);if(e)box.append(e)});
+  return box;
+}
+let DLG=false;
+window.__dialog=m=>{const body=mirEl(m.items,(i,v)=>hostSend(`dlg:act:${i}:${encodeURIComponent(v)}`));
+  const keep=DLG&&$('mbody').scrollTop; DLG=true; sheet(m.title,body,{small:!m.wide}); if(keep)$('mbody').scrollTop=keep};
+window.__dialogClose=()=>{DLG=false;closeSheet()};
+window.__picker=p=>{const chosen=new Set(p.chosen), dis=new Set(p.disabled||[]);
+  const d=el(`<div>${p.find?`<input id="pk-find" type="search" placeholder="찾기 — ${p.options.length}개 중에서" style="width:100%;font:14px var(--font);border:1px solid var(--line);background:var(--soft);color:var(--text);border-radius:10px;padding:9px 12px;margin-bottom:10px">`:''}
+    <div class="act" style="max-height:52vh;overflow:auto;gap:4px">${p.options.map(o=>`<label class="mc" data-l="${esc(String(o[0]).toLowerCase())}" style="display:flex;gap:10px;align-items:center;font-size:14px;padding:3px 2px">
+      <input type="checkbox" value="${esc(o[1])}" ${chosen.has(o[1])?'checked':''} ${dis.has(o[1])?'disabled':''}>${esc(o[0])}${o[2]?`<small style="color:var(--bad);margin-left:6px">${esc(o[2])}</small>`:''}</label>`).join('')}</div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px"><span class="count" id="pk-n"></span><button class="cbtn primary" id="pk-ok">고르기</button></div></div>`);
+  const n=()=>{const k=d.querySelectorAll('input[type=checkbox]:checked').length;d.querySelector('#pk-n').textContent=`${k}개 고름`+(p.max?` · 최대 ${p.max}개`:'')};
+  d.querySelectorAll('input[type=checkbox]').forEach(c=>c.onchange=n);n();
+  const f=d.querySelector('#pk-find');if(f)f.oninput=()=>{const t=f.value.trim().toLowerCase();d.querySelectorAll('label[data-l]').forEach(l=>l.hidden=!!t&&!l.dataset.l.includes(t))};
+  d.querySelector('#pk-ok').onclick=()=>{const v=[...d.querySelectorAll('input[type=checkbox]:checked')].map(c=>c.value).join('\u0001');closeSheet();act('picked_'+p.kind,v)};
+  sheet(p.title,d,{small:true}); if(f)f.focus()};
+window.__busy=(on,text)=>{let b=$('busy');if(!on){if(b)b.remove();return}
+  if(!b){b=el('<div class="busy" id="busy" role="status"><div><div class="spin"></div><span></span></div></div>');document.body.append(b)}b.querySelector('span').textContent=text};
+window.__hot=on=>{const d=document.querySelector('.drop');if(d){d.classList.toggle('hot',on);d.querySelector('h2').textContent=on?'놓으면 바로 계산합니다':'계통 파일을 여기로 끌어다 놓으세요'}};
+function startView(){
+  document.body.classList.add('startmode'); const S=(ST.page&&ST.page.start)||{recent:[],formats:[],engine:'warming'};
+  const V=$('view'); V.innerHTML='';
+  const e=el(`<div class="start"><div class="sb"><i><svg width="24" height="24" viewBox="0 0 16 16"><path d="M9.2 1 3 9.2h4.2L6.6 15 13 6.6H8.7z" fill="#fff"/></svg></i><div><h1>UNIGRID</h1><div class="sub">AC/DC 통합 조류계산</div></div></div>
+    <div class="drop"><h2>계통 파일을 여기로 끌어다 놓으세요</h2><div class="chips">${S.formats.map(f=>`<span class="chip">${esc(f)}</span>`).join('')}</div>
+      <button class="open2" id="st-open">파일 고르기</button><div class="alt">계통 파일이 없으면 →<button id="st-conv">엑셀로 만들기</button></div></div>
+    ${S.recent.length?`<div class="recent"><small>최근에 연 파일</small><div class="card2">${S.recent.map((r,i)=>`<button data-i="${i}" title="${esc(r.path)}"><span>📄</span><span><b>${esc(r.name)}</b><br><em>${esc(r.counts)}</em></span>${r.kind?`<span class="kp">${esc(r.kind)}</span>`:''}<span>›</span></button>`).join('')}</div></div>`:''}
+    <div class="sfoot"><span class="dot ${S.engine==='ready'?'ok':S.engine==='fail'?'fail':''}">●</span><span>${S.engine==='ready'?'계산 엔진 준비됨':S.engine==='fail'?'계산 엔진을 띄우지 못했습니다':'계산 엔진 준비 중...'}</span>
+      <span style="flex:1"></span><div class="theme" style="background:var(--soft)"><button id="st-l" aria-label="밝은 화면">☀</button><button id="st-d" aria-label="어두운 화면">☾</button></div>
+      <button class="info" id="st-about" style="color:var(--muted)">ⓘ 정보</button><span>UNIGRID Desktop ${esc(S.version||'')}</span></div></div>`);
+  V.append(e); const dk=darkNow(); e.querySelector('#st-l').setAttribute('aria-pressed',!dk); e.querySelector('#st-d').setAttribute('aria-pressed',dk);
+  e.querySelector('#st-open').onclick=()=>hostSend('open'); e.querySelector('#st-conv').onclick=()=>hostSend('excel'); e.querySelector('#st-about').onclick=()=>hostSend('about');
+  e.querySelector('#st-l').onclick=()=>theme('light'); e.querySelector('#st-d').onclick=()=>theme('dark');
+  e.querySelectorAll('.recent button').forEach(b=>b.onclick=()=>act('open_recent',S.recent[+b.dataset.i].path));
+}
+window.__start=st=>{document.documentElement.dataset.theme=st.dark?'dark':'light';ST.route='start';ST.page=st.page;startView()};
 function serverView(V,P){
   if(P.tiles){const t=el(`<div class="tiles">${P.tiles.map(x=>`<button class="tile" aria-pressed="${x.on}" data-k="${esc(x.key)}" title="${esc(x.label)} 표를 엽니다"><small>${esc(x.label)}</small><b>${x.n.toLocaleString()}</b></button>`).join('')}</div>`);
     t.querySelectorAll('.tile').forEach(b=>b.onclick=()=>act('grid_table',b.dataset.k));V.append(t)}
@@ -528,6 +617,7 @@ function boot(d,det,j,sc,st){
   const gs=$('method').options[1]; gs.disabled=!!I.gs_why; gs.title=I.gs_why||''; $('method').title=I.gs_why||'';
   $('hour').innerHTML=Array.from({length:d.n_t},(_,k)=>`<option value="${k}">${k+1} H</option>`).join('');
   $('bus').innerHTML=det.buses.map((b,i)=>`<option value="${i}">${esc(b)}</option>`).join('');
+  document.body.classList.remove('startmode'); window.__busy(false);
   if(st){document.documentElement.dataset.theme=st.dark?'dark':'light'; ST.hour=Math.min(st.hour||0,d.n_t-1); ST.bus=st.bus||0; ST.find='';
     ST.page=st.page||null; ST.bar=st.bar||null; ST.route=(WEB_OWNED.includes(st.route)||SERVER.includes(st.route))?st.route:'overview'; history.replaceState(null,'','#'+ST.route)}
   else{let t=null;try{t=localStorage.getItem('unigrid-theme')}catch(e){}
@@ -539,7 +629,7 @@ function boot(d,det,j,sc,st){
 if(HOST){
   $('xlsx-t').textContent='엑셀로 만들기';
   window.__load=p=>boot(p.data,p.det,p.js,null,p.state);
-  window.__goto=st=>{if(!DATA)return; const dk=!!st.dark; if(darkNow()!==dk){document.documentElement.dataset.theme=dk?'dark':'light';
+  window.__goto=st=>{if(!DATA)return; document.body.classList.remove('startmode'); window.__busy(false); const dk=!!st.dark; if(darkNow()!==dk){document.documentElement.dataset.theme=dk?'dark':'light';
       $('th-light').setAttribute('aria-pressed',!dk);$('th-dark').setAttribute('aria-pressed',dk)}
     ST.hour=Math.min(st.hour||0,DATA.n_t-1); ST.bus=st.bus||0; ST.page=st.page||null; ST.bar=st.bar||null;
     ST.route=(WEB_OWNED.includes(st.route)||SERVER.includes(st.route))?st.route:'overview';

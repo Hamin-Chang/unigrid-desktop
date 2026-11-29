@@ -26,7 +26,7 @@ UI = Path(__file__).resolve().parent / "web" / "ui.html"
 WEB_OWNED = ("overview", "details", "dynamic", "dynamic-details", "check")
 # 화면 내용을 **앱이 만들어** 넘기는 화면 (2단계 · 2026-11-29). 누른 것은 앱의 기존 함수를 부르고,
 # 앱이 다시 그릴 때(`rebuild`) 새 내용을 넘긴다 — 계산 · 규칙은 앱 코드 그대로다.
-SERVER = ("compare", "curve", "scenario", "data")
+SERVER = ("compare", "curve", "scenario", "data", "adj", "load", "start")
 # ponytail: 계통 데이터 표는 칸을 전부 넘긴다 — 줄 × 열이 이보다 크면 Qt 표로 둔다. 큰 표까지 쓰려면 보이는 줄만 넘긴다.
 MAX_GRID_CELLS = 40000
 # ponytail: 모든 시각의 값을 한 번에 만든다 — 버스 × 시각이 이보다 크면 웹 화면을 안 쓰고 Qt 화면으로 둔다.
@@ -46,7 +46,7 @@ def route_of(app):
     """지금 앱 상태가 웹이 맡은 화면이면 그 이름, 아니면 None."""
     sol = getattr(app, "sol", None)
     if sol is None:
-        return None
+        return "start"                       # 시작 화면
     if app.task == "PV·QV 곡선":
         return "curve"
     if app.task != "조류계산":
@@ -60,9 +60,13 @@ def route_of(app):
     tab = M._tab_base(getattr(app, "table_tab", ""))
     if tab == "점검":
         return "check"
-    if tab == "계통 데이터":           # 표는 웹 · ⚙ AC 조정 · ⚙ 부하 판은 아직 Qt
-        if getattr(app, "base_case", None) is None or app.grid_key in (M.ADJ.KEY, M.LOAD_KEY):
+    if tab == "계통 데이터":           # 표 · ⚙ AC 조정 · ⚙ 부하 판 모두 웹 (판은 비추기로)
+        if getattr(app, "base_case", None) is None:
             return None
+        if app.grid_key == M.ADJ.KEY:
+            return "adj"
+        if app.grid_key == M.LOAD_KEY:
+            return "load"
         arr = M.SC._values(app.base_case, app.grid_key)
         return "data" if arr.size <= MAX_GRID_CELLS else None
     on = getattr(app, "overview_on", True)
@@ -285,6 +289,10 @@ def _grid_model(app):
 def page_model(app, route):
     M = sys.modules[type(app).__module__]
     c = app.c
+    if route == "start":
+        return dict(start=_start_model(app))
+    if route in ("adj", "load"):
+        return _panel_model(app, route)
     if route == "data":
         return _grid_model(app)
     if route == "scenario":
@@ -367,6 +375,274 @@ def page_model(app, route):
     return P
 
 
+# ── 비추기 — Qt 판 · 대화 상자의 내용을 읽어 웹 창으로 그리고, 웹에서 누른 것을 그 Qt 칸에 넣는다 (4단계 · 2026-11-29)
+#    판마다 웹 화면을 다시 짜지 않는다. 글 · 입력 칸 · 고르개 · 체크 · 단추 · 밀대 · 표 · 그래프를 차례대로 읽는다.
+#    값 검사 · 규칙 · 다음 동작은 Qt 칸에 붙은 앱 코드가 그대로 한다(editingFinished · currentIndexChanged · clicked …).
+def _plain(t):
+    import re
+    t = re.sub(r"<br\s*/?>", "\n", t or "")
+    t = re.sub(r"<[^>]+>", "", t)
+    return t.replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").strip()
+
+
+def mirror(root, reg):
+    """위젯 하나를 웹 창 설명서로. `reg` = 웹 번호 → Qt 위젯 (누른 것을 되돌려 넣을 때)."""
+    from PySide6.QtCharts import QChartView
+    from PySide6.QtWidgets import (QAbstractButton, QCheckBox, QComboBox, QDialogButtonBox, QLabel, QLineEdit,
+                                   QPushButton, QRadioButton, QScrollArea, QSlider, QTableWidget, QWidget, QSpinBox,
+                                   QDoubleSpinBox, QProgressBar, QHBoxLayout, QBoxLayout, QGridLayout, QFormLayout)
+
+    def reg_id(w):
+        reg.append(w)
+        return len(reg) - 1
+
+    def widget(w):
+        if w is None or w.isHidden():
+            return []
+        tip = _plain(w.toolTip())
+        if getattr(w, "_spec", None) is not None:
+            return [dict(t="chart", spec=w._spec)]
+        if isinstance(w, QChartView):
+            return [dict(t="chart", spec=charts.qchart_spec(w))]
+        if isinstance(w, QTableWidget):
+            heads = [w.horizontalHeaderItem(j).text() if w.horizontalHeaderItem(j) else "" for j in range(w.columnCount())]
+            rows = [[w.item(i, j).text() if w.item(i, j) else "" for j in range(w.columnCount())] for i in range(w.rowCount())]
+            return [dict(t="table", heads=heads, rows=rows)]
+        if isinstance(w, QLabel):
+            if w.pixmap() is not None and not w.pixmap().isNull() and not w.text():
+                return []
+            txt = _plain(w.text())
+            if not txt:
+                return []
+            f = w.font()
+            ss = w.styleSheet()
+            size = f.pixelSize() if f.pixelSize() > 0 else 13
+            import re
+            m = re.search(r"font-size:\s*(\d+)px", ss)
+            if m:
+                size = int(m.group(1))
+            bold = f.bold() or "font-weight:7" in ss or "font-weight:8" in ss or "font-weight:600" in ss
+            return [dict(t="label", text=txt, size=size, bold=bool(bold), tip=tip,
+                         warn=("warn" in ss) or ("#d" in ss and "color:#d" in ss))]
+        if isinstance(w, QLineEdit):
+            return [dict(t="input", id=reg_id(w), value=w.text(), ph=w.placeholderText(), tip=tip, enabled=w.isEnabled())]
+        if isinstance(w, (QSpinBox, QDoubleSpinBox)):
+            return [dict(t="number", id=reg_id(w), value=w.value(), min=w.minimum(), max=w.maximum(), step=w.singleStep(),
+                         enabled=w.isEnabled(), tip=tip)]
+        if isinstance(w, QComboBox):
+            m = w.model()
+            opts = [[w.itemText(i), bool(m.item(i).isEnabled()) if hasattr(m, "item") and m.item(i) is not None else True]
+                    for i in range(w.count())]
+            return [dict(t="combo", id=reg_id(w), options=opts, cur=w.currentIndex(), enabled=w.isEnabled(), tip=tip)]
+        if isinstance(w, QSlider):
+            return [dict(t="slider", id=reg_id(w), min=w.minimum(), max=w.maximum(), value=w.value(), step=w.singleStep(),
+                         enabled=w.isEnabled(), tip=tip)]
+        if isinstance(w, QProgressBar):
+            span = (w.maximum() - w.minimum()) or 1
+            return [dict(t="bar", frac=(w.value() - w.minimum()) / span)]
+        if isinstance(w, (QCheckBox, QRadioButton)):
+            return [dict(t="check", id=reg_id(w), text=_plain(w.text()), checked=w.isChecked(), enabled=w.isEnabled(),
+                         radio=isinstance(w, QRadioButton), tip=tip)]
+        if isinstance(w, QDialogButtonBox):
+            out = []
+            for b in w.buttons():
+                role = w.buttonRole(b)
+                out.append(dict(t="btn", id=reg_id(b), text=_plain(b.text()), enabled=b.isEnabled(),
+                                primary=role == QDialogButtonBox.AcceptRole, tip=_plain(b.toolTip())))
+            return [dict(t="row", items=out, end=True)]
+        if isinstance(w, QAbstractButton):
+            txt = _plain(w.text())
+            if not txt:                      # 글 없는 단추 = 안에 글 · 그림을 넣은 단추 (최근 파일 줄 · 타일)
+                inner = [x for x in w.findChildren(QLabel) if x.text()]
+                txt = " · ".join(_plain(x.text()) for x in inner) or (tip or "단추")
+            return [dict(t="btn", id=reg_id(w), text=txt, enabled=w.isEnabled(), checkable=w.isCheckable(),
+                         checked=w.isChecked(), primary=w.objectName() in ("primary", "seg_on"), tip=tip)]
+        if isinstance(w, QScrollArea):
+            return widget(w.widget())
+        lay = w.layout()
+        if lay is None:
+            return []
+        return layout(lay)
+
+    def layout(lay):
+        items = []
+        if isinstance(lay, QGridLayout):
+            rows = {}
+            for k in range(lay.count()):
+                r, c0, _rs, _cs = lay.getItemPosition(k)
+                rows.setdefault(r, []).append((c0, lay.itemAt(k)))
+            for r in sorted(rows):
+                cells = []
+                for _c, it in sorted(rows[r], key=lambda x: x[0]):
+                    cells += item(it)
+                if cells:
+                    items.append(dict(t="row", items=cells))
+            return items
+        if isinstance(lay, QFormLayout):
+            for r in range(lay.rowCount()):
+                lab = lay.itemAt(r, QFormLayout.LabelRole)
+                fld = lay.itemAt(r, QFormLayout.FieldRole)
+                span = lay.itemAt(r, QFormLayout.SpanningRole)
+                cells = (item(lab) if lab else []) + (item(fld) if fld else []) + (item(span) if span else [])
+                if cells:
+                    items.append(dict(t="row", items=cells))
+            return items
+        for k in range(lay.count()):
+            items += item(lay.itemAt(k))
+        if isinstance(lay, QBoxLayout) and lay.direction() in (QBoxLayout.LeftToRight, QBoxLayout.RightToLeft) and len(items) > 1:
+            return [dict(t="row", items=items)]
+        return items
+
+    def item(it):
+        if it is None:
+            return []
+        if it.widget() is not None:
+            return widget(it.widget())
+        if it.layout() is not None:
+            return layout(it.layout())
+        return []
+
+    return widget(root)
+
+
+def mirror_act(w, value):
+    """웹에서 누른 것을 그 Qt 칸에 넣는다 — 그 칸에 붙은 앱 코드가 다음 일을 한다."""
+    from PySide6.QtWidgets import (QAbstractButton, QCheckBox, QComboBox, QLineEdit, QRadioButton, QSlider,
+                                   QSpinBox, QDoubleSpinBox)
+    if isinstance(w, QLineEdit):
+        if w.text() != value:
+            w.setText(value)
+        w.editingFinished.emit()
+        w.returnPressed.emit()
+    elif isinstance(w, QComboBox):
+        w.setCurrentIndex(int(value))
+        w.activated.emit(int(value))
+    elif isinstance(w, QSlider):
+        w.setValue(int(float(value)))
+        w.sliderReleased.emit()
+    elif isinstance(w, (QSpinBox, QDoubleSpinBox)):
+        w.setValue(type(w.value())(float(value)))
+        w.editingFinished.emit()
+    elif isinstance(w, (QCheckBox, QRadioButton)):
+        w.setChecked(value == "1")
+    elif isinstance(w, QAbstractButton):
+        w.click()
+
+
+def _push_dialog(app, dlg, title):
+    reg = []
+    items = mirror(dlg, reg)
+    if os.environ.get("UNIGRID_WEB_DEBUG"):
+        print("[web_ui] 대화 상자", title, [i.get("t") for i in items], flush=True)
+    model = dict(title=title, items=items, wide=bool(dlg.minimumWidth() > 600 or dlg.minimumHeight() > 420))
+    app._dlg_stack[-1]["reg"] = reg
+    app._webui.page().runJavaScript("window.__dialog(" + json.dumps(WO._clean(model), ensure_ascii=False, allow_nan=False) + ")")
+
+
+def install_dialog_hook(app):
+    """웹 화면이 떠 있을 때 앱이 띄우는 대화 상자(`d.exec()`)를 웹 창으로 바꾼다.
+
+    Qt 대화 상자는 화면에 안 띄우고 내용만 비춘다. 웹에서 누르면 그 Qt 칸에 넣고, 대화 상자가 닫히면(accept · reject) 끝난다.
+    파일 고르기 · 알림 창(`QFileDialog` · `QMessageBox` 의 정적 함수)은 운영체제 창이라 그대로 둔다.
+    """
+    from PySide6.QtCore import QEventLoop
+    from PySide6.QtWidgets import QDialog, QFileDialog, QMessageBox, QProgressDialog
+    if getattr(QDialog, "_web_hooked", False):
+        return
+    orig = QDialog.exec
+
+    def exec_(dlg):
+        host = dlg.parent()
+        while host is not None and host is not app:
+            host = host.parent()
+        v = getattr(app, "_webui", None)
+        if (host is not app or v is None or not v.isVisible() or not getattr(app, "_webui_ready", False)
+                or isinstance(dlg, (QFileDialog, QMessageBox, QProgressDialog))):
+            return orig(dlg)
+        title = dlg.windowTitle() or "UNIGRID"
+        app._dlg_stack = getattr(app, "_dlg_stack", [])
+        loop = QEventLoop()
+        app._dlg_stack.append(dict(dlg=dlg, loop=loop, title=title, reg=[]))
+        got = []                                                  # 닫히는 순간의 결과 — 뒤늦은 닫기 신호가 「OK」 를 「취소」 로 덮지 않게
+        dlg.finished.connect(lambda r: (got.append(r), loop.quit()))
+        dlg.setAttribute(__import__("PySide6.QtCore", fromlist=["Qt"]).Qt.WA_DontShowOnScreen, True)
+        dlg.show()                                                # 화면에는 안 나온다 — 자리 계산 · 그래프 그리기만
+        _push_dialog(app, dlg, title)
+        loop.exec()
+        app._dlg_stack.pop()
+        v.page().runJavaScript("window.__dialogClose&&window.__dialogClose()")
+        if app._dlg_stack:                                        # 대화 상자 위의 대화 상자였다면 밑의 것을 다시 비춘다
+            top = app._dlg_stack[-1]
+            _push_dialog(app, top["dlg"], top["title"])
+        return got[0] if got else dlg.result()
+
+    QDialog.exec = exec_
+    QDialog._web_hooked = True
+
+
+def _dialog_msg(app, part):
+    st = getattr(app, "_dlg_stack", [])
+    if not st:
+        return
+    top = st[-1]
+    if not top["dlg"].isVisible():           # 이미 닫힌 창(OK · 취소를 눌렀다) — 뒤늦은 신호는 버린다
+        return
+    if part[1] == "close":
+        top["dlg"].reject()
+        return
+    from urllib.parse import unquote
+    i, value = int(part[2]), unquote(part[3]) if len(part) > 3 else ""
+    if 0 <= i < len(top["reg"]):
+        mirror_act(top["reg"][i], value)
+    if st and st[-1] is top and top["dlg"].isVisible():           # 아직 열려 있으면 바뀐 내용을 다시 비춘다
+        from PySide6.QtCore import QTimer
+        QTimer.singleShot(30, lambda: (st and st[-1] is top and top["dlg"].isVisible()) and _push_dialog(app, top["dlg"], top["title"]))
+
+
+def _start_model(app):
+    M = sys.modules[type(app).__module__]
+    rec = []
+    for it in M.load_recent():
+        info = it.get("info", "") or ""
+        rec.append(dict(path=str(it.get("path", "")), name=Path(str(it.get("path", ""))).name,
+                        kind=info.split("·")[0].strip(), counts=info.split("·")[1].strip().replace(" / ", " · ") + " 버스" if "·" in info else ""))
+    ready = M.ENGINE.is_ready()
+    return dict(recent=rec, engine="ready" if ready else ("fail" if getattr(app, "_warm_failed", False) else "warming"),
+                version=M.VERSION, formats=["UNIGRID 엑셀 .xlsx", "MATPOWER .m", "PSS/E .raw"])
+
+
+def _panel_model(app, which):
+    """⚙ AC 조정 · ⚙ 부하 판 — 앱이 만든 Qt 판을 비춘다(밑에 실제로 만들어 둔다 · 다시 그릴 때마다 새로)."""
+    M = sys.modules[type(app).__module__]
+    old = getattr(app, "_panel_w", None)
+    if old is not None:
+        old.deleteLater()
+    w = M.ADJ.panel(app) if which == "adj" else app.load_panel()
+    from PySide6.QtCore import Qt
+    w.setParent(app); w.setAttribute(Qt.WA_DontShowOnScreen, True); w.resize(1100, 700); w.show()
+    app._panel_w = w
+    reg = []
+    items = mirror(w, reg)
+    app._panel_reg = reg
+    P = _grid_model_tiles(app)
+    P.update(variant=app.grid_key, blocks=[dict(type="mirror", items=items)])
+    return P
+
+
+def _grid_model_tiles(app):
+    M = sys.modules[type(app).__module__]
+    tiles = []
+    for key, label in M.GRID_TABLES:
+        arr = M.SC._values(app.base_case, key)
+        if arr.size and arr.ndim == 2 and not np.all(np.isnan(arr)):
+            tiles.append(dict(key=key, label=label, n=int(arr.shape[0]), on=key == app.grid_key))
+    ctl = [dict(type="button", text=f"⚙ AC 조정 {M.ADJ.count(app)}", act="grid_table", value=M.ADJ.KEY, primary=app.grid_key == M.ADJ.KEY)]
+    if app.has_load():
+        ctl.append(dict(type="button", text=f"⚙ 부하 ×{getattr(app, '_load_pending', 1.0):.2f}", act="grid_table", value=M.LOAD_KEY,
+                        primary=app.grid_key == M.LOAD_KEY))
+    return dict(tiles=tiles, controls=ctl)
+
+
 def _anchor(app, rect):
     """웹 단추 자리에 보이지 않는 Qt 위젯을 둔다 — 앱의 고르는 판(Qt)이 그 아래에 뜬다."""
     from PySide6.QtWidgets import QWidget
@@ -387,10 +663,33 @@ def _act(app, name, value, rect):
     k = int(value) if value.isdigit() else None
     if name == "axis":
         app.set_axis(value)
-    elif name == "pick_targets":
-        app.open_target_pick(_anchor(app, rect))
+    elif name == "pick_targets":            # 고르는 판 = 웹 창 (값은 앱의 target_options · target_values)
+        app._webui.page().runJavaScript("window.__picker(" + json.dumps(dict(
+            kind="targets", title="비교할 것 고르기", max=50, find=True,
+            options=[[lab, val] for lab, val in app.target_options()], chosen=list(app.target_values())), ensure_ascii=False) + ")")
     elif name == "pick_items":
-        app.open_item_pick(_anchor(app, rect))
+        app._webui.page().runJavaScript("window.__picker(" + json.dumps(dict(
+            kind="items", title="볼 항목 고르기",
+            options=[[nm, nm, why] for nm, ok, why in app.usable_items()],
+            disabled=[nm for nm, ok, _w in app.usable_items() if not ok],
+            chosen=[nm for nm, ok, _w in app.usable_items() if ok and nm in app.picked]), ensure_ascii=False) + ")")
+    elif name == "picked_targets":
+        app.compare_targets = ", ".join([x for x in value.split("\u0001") if x][:50])
+        app.rebuild()
+    elif name == "picked_items":
+        app.picked = set(x for x in value.split("\u0001") if x)
+        app.rebuild()
+    elif name == "panel":                   # ⚙ AC 조정 · ⚙ 부하 판의 칸
+        i, val = value.split("|", 1)
+        reg = getattr(app, "_panel_reg", [])
+        if i.isdigit() and int(i) < len(reg):
+            mirror_act(reg[int(i)], val)
+            from PySide6.QtCore import QTimer
+            QTimer.singleShot(60, lambda: sync(app))               # 판 안에서만 바뀐 것(다시 안 그린 것)도 보이게
+    elif name == "open_recent":
+        app.open_path(value)
+    elif name == "convert":
+        app.open_convert()
     elif name == "compare_save":
         app.save_compare_figures()
     elif name == "curve_load":
@@ -474,6 +773,8 @@ def _on_msg(app, part):
             return
         apply_state(app, part[1], int(part[2]), int(part[3]))
         app._webui_state = dict(route=part[1], hour=int(part[2]), bus=int(part[3]), dark=bool(app.dark), bar=bar_model(app))
+    elif cmd == "dlg":
+        QTimer.singleShot(0, lambda p=list(part): _dialog_msg(app, p))
     elif cmd == "act":
         from urllib.parse import unquote
         name, value, rect = part[1], unquote(part[2]) if len(part) > 2 else "", part[3] if len(part) > 3 else ""
@@ -517,6 +818,8 @@ def _make(app):
 
     v = QWebEngineView(app)
     v.setPage(Page(v))
+    v.setAcceptDrops(False)                  # 파일을 끌어다 놓으면 창(app.dropEvent)이 받는다
+    install_dialog_hook(app)
     v.page().setBackgroundColor(QColor(app.c["bg"]))
     app._webui_ready = False
     u = QUrl.fromLocalFile(str(UI)); u.setQuery("host")
@@ -528,6 +831,9 @@ def _push(app):
     if not getattr(app, "_webui_ready", False):
         return                              # 화면이 다 뜨면 `ready` 가 와서 다시 부른다
     v = app._webui
+    if app._webui_state.get("route") == "start":
+        v.page().runJavaScript("window.__start(" + json.dumps(WO._clean(app._webui_state), ensure_ascii=False) + ")")
+        return
     if not app._webui_sent:
         p = dict(app._webui_payload, state=app._webui_state)
         v.page().runJavaScript("window.__load(" + json.dumps(p, ensure_ascii=False, allow_nan=False) + ")")
@@ -546,6 +852,11 @@ def sync(app):
         return
     if v is None:
         v = app._webui = _make(app)
+    if route == "start":
+        app._webui_state = dict(route="start", dark=bool(app.dark), page=page_model(app, "start"), hour=0, bus=0)
+        _push(app)
+        v.setGeometry(app.rect()); v.show(); v.raise_(); v.setFocus()
+        return
     if getattr(app, "_webui_sol", None) is not app.sol:          # 새로 푼 결과 — 값을 다시 만든다
         app._webui_sol = app.sol
         app._webui_payload = payload(app)
@@ -557,3 +868,19 @@ def sync(app):
     _push(app)
     v.setGeometry(app.rect())
     v.show(); v.raise_(); v.setFocus()
+
+
+def busy(app, on, text="조류계산 중입니다..."):
+    """계산 중 표시 — 웹 화면이 떠 있으면 Qt 「계산 중」 창 대신 웹 화면 위에 띄운다."""
+    v = getattr(app, "_webui", None)
+    if v is None or not v.isVisible() or not getattr(app, "_webui_ready", False):
+        return False
+    v.page().runJavaScript(f"window.__busy({json.dumps(bool(on))},{json.dumps(text, ensure_ascii=False)})")
+    return True
+
+
+def hot(app, on):
+    """파일을 창 위로 끌어왔을 때 시작 화면의 놓는 자리를 밝게."""
+    v = getattr(app, "_webui", None)
+    if v is not None and v.isVisible() and getattr(app, "_webui_ready", False):
+        v.page().runJavaScript(f"window.__hot&&window.__hot({json.dumps(bool(on))})")
