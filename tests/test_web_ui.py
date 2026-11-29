@@ -16,7 +16,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "src"))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ["UNIGRID_WEB_UI"] = "1"
-REC = Path.home() / "Library/Application Support/UNIGRID/recent.json"
+import paths; REC = paths.user_dir() / "recent.json"   # 맥 · 윈도우 같은 자리 함수
 keep = REC.read_bytes() if REC.exists() else None
 import warnings; warnings.filterwarnings("ignore")
 import web_overview  # noqa: E402,F401  — 화면 없는 모드면 웹 엔진 GPU 를 끈다(웹 엔진보다 먼저)
