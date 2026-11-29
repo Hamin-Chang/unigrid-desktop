@@ -174,7 +174,10 @@ try:
     ok("시나리오 목록", p["r"] == "scenario" and n_rows >= 2, f"줄 {n_rows}"); grab("w2_scenario.png")
     js("act('scen_show','0')"); pump(3.0)
     ok("이름을 누르면 그 결과로", list(win.applied) == [] and js("[...document.querySelectorAll('.sc-name.here')].length") == 1)
-    js("go('compare')"); pump(2.0); js("act('axis','시나리오끼리')"); pump(2.5); p = page()
+    js("go('compare')"); pump(2.0); js("act('axis','시나리오끼리')"); pump(2.5)
+    t1 = time.time()
+    while time.time() - t1 < 8 and page()["canv"][:1] != [1]: pump(0.5)   # 그래프가 다 그려질 때까지
+    p = page()
     ok("시나리오끼리 겹쳐 그리기", p["canv"][:1] == [1] and js("document.querySelectorAll('.pblocks tr[data-i]').length") >= 2, str(p["blk"])); grab("w2_compare_scen.png")
     js("go('overview')"); pump(2.0)
     ok("비교에서 결과 개요로", js("ST.route") == "overview" and win.mode == "스냅샷" and v.isVisible())
