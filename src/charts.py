@@ -13,6 +13,8 @@ from __future__ import annotations
 
 from math import ceil
 
+import os
+
 import numpy as np
 from PySide6.QtCharts import (QChart, QChartView, QLineSeries, QScatterSeries, QLegend,
                               QValueAxis, QCategoryAxis, QBarSet, QBarSeries,
@@ -36,6 +38,114 @@ MAX_TICKS = 25          # 버스가 많으면 x축 글자를 솎는다 (MATLAB �
 # 깜빡여서 못 쓴다(`tests/shot_motion.py` 「안 넣은 곳」).
 SERIES_ANIM = False
 PLAY_MAX_POINTS = 3000
+
+
+# ─────────────────────────────────────────── 웹으로 그리기 (판 2.4 · 2026-11-29)
+# 화면에 놓는 그래프는 웹(ECharts)으로 그린다. 값은 **Qt 그래프를 먼저 만들고 거기서 읽어** 옮긴다(`qchart_spec`) —
+# 그래프마다 값을 두 번 계산하지 않으므로 Qt 판과 숫자가 어긋날 수 없다.
+# 그림 파일로 저장하는 쪽(`exporter`)은 Qt 그래프가 있어야 하므로 `with charts.qt_only():` 안에서 부른다.
+WEB = True
+
+
+def web_on():
+    return WEB and os.environ.get("UNIGRID_WEB_OVERVIEW") != "0"
+
+
+class qt_only:
+    """이 안에서는 Qt 그래프를 그대로 돌려준다 (그림 저장 · Qt 그래프를 보는 시험)."""
+
+    def __enter__(self):
+        global WEB
+        self._old, WEB = WEB, False
+
+    def __exit__(self, *_a):
+        global WEB
+        WEB = self._old
+
+
+def _fmt_of(ax):
+    f = ax.labelFormat() if hasattr(ax, "labelFormat") else ""
+    if "d" in f:
+        return 0
+    if "." in f and "f" in f:
+        try:
+            return int(f.split(".")[1].split("f")[0])
+        except ValueError:
+            return None
+    return None
+
+
+def qchart_spec(view):
+    """QChartView 하나를 웹 그래프 설명서(dict)로 옮긴다 — 제목 · 축 · 선 · 점 · 막대 · 가로/세로 기준선."""
+    ch = view.chart()
+    xs, ys = ch.axes(Qt.Horizontal), ch.axes(Qt.Vertical)
+    cat = next((a for a in xs if isinstance(a, QBarCategoryAxis)), None)
+    lab = next((a for a in xs if isinstance(a, QCategoryAxis)), None)
+    xv = next((a for a in xs if type(a) is QValueAxis and a.isVisible()), None)
+    yv = next((a for a in ys if isinstance(a, QValueAxis)), None)
+    spec = dict(title=ch.title(), legend=bool(ch.legend().isVisible()), series=[], marks=[])
+    if cat is not None:
+        spec["x"] = dict(kind="cat", data=list(cat.categories()), title=cat.titleText())
+    elif lab is not None:
+        n = int(round(lab.max() - 0.5))
+        ticks = {int(round(lab.endValue(k))): k for k in lab.categoriesLabels()}
+        spec["x"] = dict(kind="cat", data=[ticks.get(i + 1, "") for i in range(n)], sparse=True, title=lab.titleText())
+    elif xv is not None:
+        spec["x"] = dict(kind="val", min=xv.min(), max=xv.max(), fmt=_fmt_of(xv), title=xv.titleText())
+    else:
+        spec["x"] = dict(kind="val")
+    if yv is not None:
+        spec["y"] = dict(min=yv.min(), max=yv.max(), fmt=_fmt_of(yv), title=yv.titleText())
+    catx = spec["x"]["kind"] == "cat"
+    for sr in ch.series():
+        shown = bool(sr.name()) and not sr.property("legend_off")
+        if isinstance(sr, QAbstractBarSeries):
+            for bs in sr.barSets():
+                spec["series"].append(dict(type="bar", name=bs.label(), color=bs.color().name(), legend=True,
+                                           stack=isinstance(sr, QStackedBarSeries),
+                                           data=[bs.at(i) for i in range(bs.count())]))
+            continue
+        pts = [(p.x(), p.y()) for p in sr.points()]
+        if not pts:
+            continue
+        if isinstance(sr, QScatterSeries):
+            spec["series"].append(dict(type="dots", name=sr.name(), color=sr.color().name(), size=sr.markerSize(),
+                                       legend=shown, data=[[x - 1 if catx and cat is None else x, y] for x, y in pts]))
+            continue
+        pen = sr.pen()
+        dashed = pen.style() != Qt.SolidLine
+        if len(pts) == 2 and dashed and abs(pts[0][1] - pts[1][1]) < 1e-12:      # 가로 기준선 (한계 · 100 % · 기준 주파수)
+            spec["marks"].append(dict(y=pts[0][1], name=sr.name(), color=pen.color().name(), legend=shown))
+            continue
+        if len(pts) == 2 and dashed and abs(pts[0][0] - pts[1][0]) < 1e-12:      # 세로 기준선 (코 끝)
+            spec["marks"].append(dict(x=pts[0][0], name=sr.name(), color=pen.color().name(), legend=shown))
+            continue
+        if cat is not None:           # 막대 그래프 위에 얹은 선 — 가로값을 막대 칸 번호로
+            pts = [(x - 0.5, y) for x, y in pts]
+        spec["series"].append(dict(type="line", name=sr.name(), color=pen.color().name(), width=pen.widthF(), dashed=dashed,
+                                   legend=shown, data=[[x - 1 if catx and cat is None else x, y] for x, y in pts]))
+    return spec
+
+
+def _web(fn):
+    """그래프 함수 꾸미개 — Qt 그래프가 나오면 웹 그래프로 바꿔 돌려준다. 안내 상자 · None 은 그대로."""
+    import functools
+
+    @functools.wraps(fn)
+    def wrap(c, *a, **k):
+        w = fn(c, *a, **k)
+        if not (web_on() and isinstance(w, QChartView)):
+            return w
+        try:
+            import web_overview
+            v = web_overview.spec_view(c, qchart_spec(w))
+            v._is_chart = True
+            w.deleteLater()
+            return v
+        except Exception as exc:
+            print(f"[그래프] 웹으로 못 옮김 — Qt 로 그림: {exc}")
+            return w
+    return wrap
 
 
 # ─────────────────────────────────────────── 공통 틀
@@ -253,6 +363,7 @@ def _bars_play(view, sets):
 def _hide_from_legend(ch, series):
     for m in ch.legend().markers(series):
         m.setVisible(False)
+    series.setProperty("legend_off", True)      # 웹으로 옮길 때 읽는다 — 안 띄운 그래프의 표식은 늘 「안 보임」 이라 못 쓴다
 
 
 # ─────────────────────────────────────────── 버스 값 모으기
@@ -912,6 +1023,7 @@ def loading_chart(c, sol, t, on_pick=None):
     return v
 
 
+@_web
 def voltage_profile_view(c, times, values, limits, title):
     """한 버스의 **시간별 전압[pu]** 꺾은선 (2026-09-08 점검 i18).
 
@@ -959,6 +1071,7 @@ def voltage_profile_view(c, times, values, limits, title):
     return _view(ch, c)
 
 
+@_web
 def ic_profile_view(c, times, series, title):
     """변환기 하나의 **시간별 전력** 꺾은선 (2026-09-08).
 
@@ -1000,6 +1113,7 @@ def ic_profile_view(c, times, series, title):
     return _view(ch, c)
 
 
+@_web
 def loading_profile_view(c, sol, times, values, title):
     """한 선로의 **시간별 부하율[%]** 꺾은선. 계통도에서 선로를 클릭하면
     이걸 팝업에 담아 띄운다. 100% 를 넘는 시각은 점을 주황으로 얹고
@@ -1415,7 +1529,7 @@ def is_chart(w) -> bool:
     `compare_chart` 는 못 그릴 때도 위젯을 돌려주므로(빈 화면보다 낫다),
     저장할 때는 이걸로 걸러 **안내 문구를 그림 파일로 저장하는 일**을 막는다.
     """
-    return isinstance(w, QChartView)
+    return isinstance(w, QChartView) or bool(getattr(w, "_is_chart", False))
 
 
 def _cmp_by_scenario(c, pairs, item, t):
@@ -1518,6 +1632,7 @@ def _cmp_scen_scalar(c, pairs, item):
     return _finish(ch, c, xa, ya)
 
 
+@_web
 def compare_scenarios(c, pairs, item, t):
     """시나리오끼리 비교 그래프 하나. 못 그리면 이유를 적은 상자를 돌려준다."""
     if not pairs:
@@ -1534,6 +1649,7 @@ def compare_scenarios(c, pairs, item, t):
         return _note(c, f"{item} 을 그리지 못했습니다 ({type(exc).__name__})")
 
 
+@_web
 def compare_chart(c, sol, item, axis, targets):
     """비교 모드 그래프 하나. 못 그리면 이유를 적은 상자를 돌려준다.
 
@@ -1580,6 +1696,23 @@ def build(name, c, sol, t=0, bus_row=0, show_violations=False, on_toggle=None,
     if sol is None:
         return None
     by_time = "시간" in name
+    # 판 2.4 (2026-11-29) — 계통도 말고는 웹(ECharts)으로 그린다. 못 그리면(None) 아래 Qt 가 맡는다.
+    #  계통도는 버스 끌기 · 자리 되돌리기 · 위반 보기 같은 조작이 많아 Qt 그대로 둔다.
+    if web_on() and not ("단선도" in name or "토폴로지" in name):
+        kind = ("freq" if name.startswith("주파수") else
+                ("vser" if by_time else "volt") if name.startswith("전압") else
+                ("aser" if by_time else "angle") if name.startswith("위상각") else
+                "flowP" if name.startswith("유효전력") else
+                "flowQ" if name.startswith("무효전력") else
+                "load" if "부하율" in name else None)
+        if kind is not None:
+            try:
+                import web_overview
+                w = web_overview.chart_view(kind, c, sol, t, bus_row, on_pick_line)
+                if w is not None:
+                    return w
+            except Exception as exc:
+                print(f"[그래프] 웹 {name} 실패 — Qt 로 그림: {exc}")
     try:
         if name.startswith("주파수"):
             return freq_chart(c, sol)
@@ -1617,6 +1750,7 @@ CURVE_COLORS = ("#d1342f", "#1f6fd0", "#1f9d55", "#b8860b", "#8b3fb0",
                 "#0f8f8f", "#c25b1e", "#5566aa")
 
 
+@_web
 def curve_chart(c, cur, buses=None, x_axis="MW"):
     """PV 곡선 — 부하를 늘려 갈 때 버스 전압이 어떻게 내려가는가.
 
@@ -1671,6 +1805,7 @@ def curve_chart(c, cur, buses=None, x_axis="MW"):
     return v
 
 
+@_web
 def curve_q_chart(c, cur, x_axis="MW"):
     """발전기 무효출력 — 어느 발전기가 언제 한계에 걸려 전압을 못 잡게 되는가.
 

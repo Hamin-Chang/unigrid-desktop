@@ -183,7 +183,8 @@ def _page(c, sol, plots, layout, t, bus_row):
     lay.setSpacing(10)
     made = 0
     for pname in plots:
-        wdg = charts.build(pname, c, sol, t, bus_row)
+        with charts.qt_only():          # 그림 파일은 Qt 그래프로 그린다 (웹 그래프는 화면 밖에서 못 잡는다)
+            wdg = charts.build(pname, c, sol, t, bus_row)
         if wdg is not None:
             lay.addWidget(wdg)
             made += 1
@@ -262,10 +263,11 @@ def save_compare_figures(c, sol, axis, targets, items, folder: Path,
     folder.mkdir(parents=True, exist_ok=True)
     out = []
     for item in items:
-        if axis == "시나리오끼리":
-            w = charts.compare_scenarios(c, pairs or [], item, t)
-        else:
-            w = charts.compare_chart(c, sol, item, axis, targets)
+        with charts.qt_only():
+            if axis == "시나리오끼리":
+                w = charts.compare_scenarios(c, pairs or [], item, t)
+            else:
+                w = charts.compare_chart(c, sol, item, axis, targets)
         if not charts.is_chart(w):
             if on_step:
                 on_step(f"{item} (그릴 수 없어 건너뜀)")
