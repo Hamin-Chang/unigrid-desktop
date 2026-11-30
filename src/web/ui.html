@@ -649,7 +649,8 @@ if(HOST){
     history.replaceState(null,'','#'+ST.route); closeSheet(); render()};
   window.__topo=t=>{DET.topo=t;TOPO0=JSON.parse(JSON.stringify(t));retopo()};
   hostSend('ready');
-}else Promise.all(['data.json','detail.json','screens.json','scen.json'].map(f=>fetch(f).then(r=>{if(!r.ok)throw 0;return r.json()})))
+}else Promise.all(['data.json','detail.json','screens.json','scen.json'].map(f=>fetch(f,{cache:'no-cache'}).then(r=>{if(!r.ok)throw 0;return r.json()})))
+  // no-cache = 서버에 바뀌었는지 묻고 읽는다 — 사이트를 고친 뒤 새 index.html 과 옛 screens.json 이 섞이지 않게 (2026-11-30)
   .then(([d,det,j,sc])=>boot(d,det,j,sc,null))
   .catch(()=>{$('view').innerHTML='<p class="note">결과 파일을 읽지 못했습니다. 페이지를 새로 고쳐 주세요.</p>'});
 </script></body></html>
