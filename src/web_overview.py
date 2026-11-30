@@ -430,6 +430,12 @@ function add(node,key){node.style.animationDelay=(delay+=60)+'ms';if(key){node.c
 function stop(id){document.getElementById(id).addEventListener('click',e=>e.stopPropagation())}
 const charts=[];addEventListener('resize',()=>charts.forEach(c=>c.resize()));
 function chart(id){const c=echarts.init(document.getElementById(id));charts.push(c);return c}
+// 누르면 계통도에서 그 대상을 강조 (2026-11-30) — 대상 글 = 'AC 106' · 'DC 3' · '206–210'. 바깥 화면(ui.html)이 계통도 창을 띄운다.
+const busTarget=(kind,name)=>`${kind} ${String(name).replace(/^DC/,'')}`;
+function focusOn(t){send('focus:'+t)}
+// 범주 축 그래프 — 점이 아니라 그 열 어디를 눌러도 그 버스
+function clickColumn(ch,si,n,f){ch.getZr().on('click',e=>{if(!ch.containPixel('grid',[e.offsetX,e.offsetY]))return;
+  const q=ch.convertFromPixel({seriesIndex:si},[e.offsetX,e.offsetY]),i=q?Math.round(q[0]):-1;if(i>=0&&i<n)focusOn(f(i))})}
 
 // 숫자 카드 넷 — [키, 제목, 숫자, 단위, 설명, 경고, 기호, 좋음]
 function kpis(K){const kr=el('<div class="kpis"></div>');W.append(kr);
@@ -442,13 +448,15 @@ function kpis(K){const kr=el('<div class="kpis"></div>');W.append(kr);
     (function f(t){const k=Math.min(1,(t-t0)/700);s.textContent=Math.round(end*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(f)})(t0)})}
 
 // 넘은 줄 표 — 줄 = [상태, 종류, 대상, 값, 한계, 넘은 양, 비율]
-function violTable(rows,{n=6,kind=true,status=true}={}){
+function violTable(rows,{n=6,kind=true,status=true,focus=false}={}){
   const cols=[status&&'상태',kind&&'종류','대상','값','한계','넘은 양 · 여유','넘은 비율'].filter(Boolean);
   const t=el(`<table><thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody></tbody></table>`);
   const tb=t.querySelector('tbody'), rmax=Math.max(1e-9,...rows.map(r=>r[6]));
   rows.slice(0,n).forEach((r,i)=>{const cells=[status&&`<span class="tag ${r[0]}">${r[0]}</span>`,kind&&r[1],r[2],r[3],r[4],r[5],
       r[0]=='넘음'?`<div class="bar"><i data-w="${100*r[6]/rmax}"></i></div>`:''].filter(x=>x!==false);
-    tb.append(el(`<table><tr>${cells.map(x=>`<td style="animation-delay:${300+i*70}ms">${x}</td>`).join('')}</tr></table>`).querySelector('tr'))});
+    const tr=el(`<table><tr>${cells.map(x=>`<td style="animation-delay:${300+i*70}ms">${x}</td>`).join('')}</tr></table>`).querySelector('tr');
+    if(focus){tr.style.cursor='pointer';tr.title='누르면 계통도에서 위치';tr.onclick=e=>{e.stopPropagation();focusOn(r[2])}}
+    tb.append(tr)});
   setTimeout(()=>t.querySelectorAll('.bar i').forEach(b=>b.style.width=b.dataset.w+'%'),500);
   return t}
 function empty(mark,title,note){return `<div class="empty"><div><b>${mark}</b><div class="ti">${title}</div>${note}</div></div>`}
@@ -459,7 +467,7 @@ function voltChart(id,B){
   const n=B.names.length, bad=B.vm.map((v,i)=>v>B.hi[i]+1e-9||v<B.lo[i]-1e-9), ch=chart(id);
   ch.setOption({animationDuration:900,animationEasing:'cubicOut',grid:{left:46,right:14,top:14,bottom:40},
     tooltip:{trigger:'axis',backgroundColor:'#22252c',borderWidth:0,textStyle:{color:'#fff'},
-      formatter:p=>{const i=p[0].dataIndex;return `<b>${B.kind[i]} ${B.names[i]}</b><br>전압 ${B.vm[i].toFixed(4)} pu<br>한계 ${B.lo[i]} – ${B.hi[i]} pu${bad[i]?'<br><b style="color:'+D.amb+'">넘음</b>':''}`}},
+      formatter:p=>{const i=p[0].dataIndex;return `<b>${B.kind[i]} ${B.names[i]}</b><br>전압 ${B.vm[i].toFixed(4)} pu<br>한계 ${B.lo[i]} – ${B.hi[i]} pu${bad[i]?'<br><b style="color:'+D.amb+'">넘음</b>':''}<br><span style="opacity:.6">누르면 계통도에서 위치</span>`}},
     xAxis:{type:'category',data:B.names,axisLabel:{color:'rgba(255,255,255,.5)',fontSize:10},axisLine:{lineStyle:{color:'rgba(255,255,255,.2)'}}},
     yAxis:{type:'value',scale:true,axisLabel:{color:'rgba(255,255,255,.5)',fontSize:10},splitLine:{lineStyle:{color:'rgba(255,255,255,.07)'}}},
     dataZoom:[{type:'inside'}],
@@ -468,19 +476,22 @@ function voltChart(id,B){
      {type:'line',data:B.lo,step:'middle',symbol:'none',lineStyle:{type:'dashed',color:'rgba(255,255,255,.35)',width:1},silent:true},
      {type:'line',data:B.vm,showAllSymbol:true,symbolSize:n>150?0:7,lineStyle:{color:'rgba(255,255,255,.55)',width:1.4},
       itemStyle:{color:p=>bad[p.dataIndex]?D.amb:(B.kind[p.dataIndex]=='DC'?D.dc:D.ac)},emphasis:{scale:1.8},animationDelay:i=>i*12}]});
+  clickColumn(ch,2,n,i=>busTarget(B.kind[i],B.names[i]));
   stop(id)}
 
 // 선로 부하율 — 높은 것부터 가로 막대 · 100 % 점선
 function loadBars(id,rows,n=10){
   const L=rows.slice(0,n).reverse(), ch=chart(id);
   ch.setOption({animationDuration:700,animationEasing:'cubicOut',grid:{left:56,right:50,top:6,bottom:18},
-    tooltip:{trigger:'axis',axisPointer:{type:'shadow'},formatter:p=>`선로 ${p[0].name}<br>부하율 ${p[0].value} %`},
+    tooltip:{trigger:'axis',axisPointer:{type:'shadow'},formatter:p=>`선로 ${p[0].name}<br>부하율 ${p[0].value} %<br><span style="opacity:.6">누르면 계통도에서 위치</span>`},
     xAxis:{type:'value',max:v=>Math.ceil(Math.max(140,v.max*1.05)/20)*20,axisLabel:{color:C.muted,fontSize:10,formatter:'{value}%'},splitLine:{lineStyle:{color:css.hair}}},
     yAxis:{type:'category',data:L.map(r=>r[0]),axisLabel:{color:C.muted,fontSize:11},axisLine:{show:false},axisTick:{show:false}},
     series:[{type:'bar',data:L.map(r=>({value:r[1],itemStyle:{color:r[1]>100?D.amb:C.accent,borderRadius:[0,5,5,0]}})),
       barWidth:9,showBackground:true,backgroundStyle:{color:css.hair,borderRadius:5},
       label:{show:true,position:'right',formatter:'{c}%',color:C.muted,fontSize:11},animationDelay:i=>(L.length-i)*70,
       markLine:{symbol:'none',silent:true,data:[{xAxis:100}],lineStyle:{color:C.muted,type:'dashed'},label:{formatter:'100%',color:C.muted}}}]});
+  ch.getZr().on('click',e=>{if(!ch.containPixel('grid',[e.offsetX,e.offsetY]))return;     // 막대 줄 어디를 눌러도 그 선로
+    const q=ch.convertFromPixel({seriesIndex:0},[e.offsetX,e.offsetY]),i=q?Math.round(q[1]):-1;if(i>=0&&i<L.length)focusOn(L[i][0])});
   stop(id)}
 
 // 요약 카드 뒤 계통도 — force 배치 · 끌기 · 확대
@@ -538,7 +549,7 @@ kpis([
 function section(title,n){return add(el(`<div class="card"><div class="head"><h3>${title}<span class="cnt ${n?'warn':''}">${n}</span></h3></div></div>`))}
 function rowsOrEmpty(c,rows,near,nearNote,title,note){
   if(!rows.length&&!near.length){c.insertAdjacentHTML('beforeend',empty('✓',title,note));return}
-  if(rows.length)c.append(violTable(rows,{n:99,kind:false,status:false}));
+  if(rows.length)c.append(violTable(rows,{n:99,kind:false,status:false,focus:true}));
   else c.insertAdjacentHTML('beforeend',`<div class="sub" style="font-weight:700">✓ ${title}</div>`);
   if(near.length)c.insertAdjacentHTML('beforeend',`<div class="sub" style="margin-top:12px;font-weight:700">근접 ${near.length}곳 · ${nearNote}</div>${chips(near)}`)}
 
@@ -654,12 +665,14 @@ let opt=base;
 if(K==='volt'){
   const B=D.bus, bad=B.vm.map((v,i)=>v>B.hi[i]+1e-9||v<B.lo[i]-1e-9);
   opt=Object.assign({},base,{
-    tooltip:Object.assign({trigger:'axis',formatter:p=>{const i=p[0].dataIndex;return `<b>${B.kind[i]} ${B.names[i]}</b><br>전압 ${B.vm[i].toFixed(4)} pu<br>한계 ${B.lo[i]} – ${B.hi[i]} pu${bad[i]?'<br><b style="color:'+D.amb+'">넘음</b>':''}`}},tip),
+    tooltip:Object.assign({trigger:'axis',formatter:p=>{const i=p[0].dataIndex;return `<b>${B.kind[i]} ${B.names[i]}</b><br>전압 ${B.vm[i].toFixed(4)} pu<br>한계 ${B.lo[i]} – ${B.hi[i]} pu${bad[i]?'<br><b style="color:'+D.amb+'">넘음</b>':''}<br><span style="opacity:.6">누르면 계통도에서 위치</span>`}},tip),
     xAxis:ax({type:'category',data:B.names,splitLine:{show:false}}),yAxis:ax({type:'value',scale:true,name:'pu',nameTextStyle:{color:M}}),
     series:[dash(B.hi,D.lim,'한계'),dash(B.lo,D.lim,'한계'),
       {type:'line',data:B.vm,showAllSymbol:true,symbolSize:B.names.length>150?0:7,lineStyle:{color:T,width:1.3},
        itemStyle:{color:p=>bad[p.dataIndex]?D.amb:(B.kind[p.dataIndex]=='DC'?D.dc:D.ac)},emphasis:{scale:1.8},animationDelay:i=>i*10}]});
+  clickColumn(ch,2,B.names.length,i=>busTarget(B.kind[i],B.names[i]));
 }else if(K==='angle'){
+  clickColumn(ch,0,D.names.length,i=>busTarget('AC',D.names[i]));      // 위상각은 AC 버스만
   opt=Object.assign({},base,{xAxis:ax({type:'category',data:D.names,splitLine:{show:false}}),
     yAxis:ax({type:'value',scale:true,name:'deg',nameTextStyle:{color:M}}),
     series:[{type:'line',data:D.y,name:'위상각',showAllSymbol:true,symbolSize:6,itemStyle:{color:'#1f9d55'},
@@ -667,23 +680,23 @@ if(K==='volt'){
 }else if(K==='flowP'||K==='flowQ'){
   const N=D.names, m=Math.max(1e-9,...D.pts.map(p=>Math.abs(p[2]))), unit=K==='flowP'?'MW':'MVAr';
   opt=Object.assign({},base,{grid:{left:74,right:26,top:44,bottom:84},
-    tooltip:Object.assign({trigger:'item',formatter:p=>`출발 ${N[p.value[1]]} → 도착 ${N[p.value[0]]}<br><b>${p.value[2].toFixed(2)} ${unit}</b><br><span style="opacity:.6">누르면 그 선로</span>`},tip),
+    tooltip:Object.assign({trigger:'item',formatter:p=>`출발 ${N[p.value[1]]} → 도착 ${N[p.value[0]]}<br><b>${p.value[2].toFixed(2)} ${unit}</b><br><span style="opacity:.6">누르면 계통도에서 그 선로</span>`},tip),
     xAxis:ax({type:'category',data:N,name:'도착',nameLocation:'middle',nameGap:24,nameTextStyle:{color:M},splitArea:{show:false},splitLine:{show:false}}),
     yAxis:ax({type:'category',data:N,name:'출발',nameLocation:'middle',nameGap:46,inverse:true,nameTextStyle:{color:M},splitLine:{show:false}}),
     dataZoom:[{type:'inside',xAxisIndex:0},{type:'inside',yAxisIndex:0}],
     visualMap:{min:-m,max:m,calculable:false,orient:'horizontal',left:'center',bottom:4,itemHeight:120,itemWidth:10,
       text:[`+${m.toFixed(0)}`,`−${m.toFixed(0)}`],textStyle:{color:M,fontSize:10},inRange:{color:[D.dc,DK?'#2a2e37':'#f1f3f6',D.ac]}},
     series:[{type:'heatmap',data:D.pts,itemStyle:{borderColor:C.surface,borderWidth:1},emphasis:{itemStyle:{borderColor:T,borderWidth:1.5}},animationDuration:600}]});
-  ch.on('click',p=>send(`line:${N[p.value[1]]}:${N[p.value[0]]}`));
+  ch.on('click',p=>focusOn(`${N[p.value[1]]}–${N[p.value[0]]}`));
 }else if(K==='load'){
   opt=Object.assign({},base,{grid:{left:58,right:26,top:44,bottom:60},
-    tooltip:Object.assign({trigger:'axis',axisPointer:{type:'shadow'},formatter:p=>`${p[0].name}<br><b>${p[0].value} %</b><br><span style="opacity:.6">누르면 그 선로</span>`},tip),
+    tooltip:Object.assign({trigger:'axis',axisPointer:{type:'shadow'},formatter:p=>`${p[0].name}<br><b>${p[0].value} %</b><br><span style="opacity:.6">누르면 계통도에서 그 선로</span>`},tip),
     xAxis:ax({type:'category',data:D.names,axisLabel:{color:M,fontSize:9,rotate:45},splitLine:{show:false}}),
     yAxis:ax({type:'value',max:v=>Math.ceil(Math.max(120,v.max*1.08)/20)*20,axisLabel:{color:M,fontSize:10,formatter:'{value}%'}}),
     series:[{type:'bar',barMaxWidth:16,data:D.y.map(v=>({value:v,itemStyle:{color:v>100?D.amb:C.accent,borderRadius:[3,3,0,0]}})),
       animationDelay:i=>i*12,markLine:{symbol:'none',silent:true,data:[{yAxis:100}],lineStyle:{color:D.amb,type:'dashed'},
       label:{formatter:'100%',color:M,position:'insideEndTop'}}}]});
-  ch.on('click',p=>send(`line:${D.ends[p.dataIndex][0]}:${D.ends[p.dataIndex][1]}`));
+  clickColumn(ch,0,D.ends.length,i=>`${D.ends[i][0]}–${D.ends[i][1]}`);
 }else{                                  // vser · aser · freq — x축 = 시간
   const X=D.y.map((_,k)=>`${k+1}`), ml=[];
   if(D.hi!=null)ml.push({yAxis:D.hi,name:'상한'}); if(D.lo!=null)ml.push({yAxis:D.lo,name:'하한'});
@@ -711,26 +724,45 @@ let LAY=G.layouts[G.layout]?G.layout:Object.keys(G.layouts)[0];
 const heat=p=>p==null?(DK?'#4a4f5a':'#c9ced6'):p>100?D.amb:`rgba(${DK?'210,216,226':'46,61,87'},${.25+Math.min(p,100)/100*.75})`;
 const col=k=>k=='DC'?'#1f6fd0':k=='AC'?'#d1342f':'#8a94a3';
 const many=G.nodes.length>80;
-const nodes=()=>G.nodes.map((n,i)=>({name:String(i),x:G.layouts[LAY][i][0]*1000,y:G.layouts[LAY][i][1]*1000,symbolSize:n[1]=='3권선'?6:(n[3]?13:9),
-  symbol:n[1]=='3권선'?'diamond':n[3]?'rect':'circle',
-  itemStyle:{color:BAD.has(i)?D.amb:col(n[1]),borderColor:C.surface,borderWidth:1.5,shadowBlur:BAD.has(i)?12:0,shadowColor:D.amb},
-  label:{show:!many,formatter:n[0],position:'right',fontSize:9,color:C.muted}}));
+// 강조할 대상 (2026-11-30) — D.focus = {bus:[종류, 번호]} 또는 {line:[번호, 번호]}. 그래프 · 표에서 누른 것.
+const F=D.focus||{}, lab=s=>String(s).replace(/^DC/,'');
+let FN=-1, FE=-1;
+if(F.bus){FN=G.nodes.findIndex(n=>n[0]==lab(F.bus[1])&&n[1]==F.bus[0]);if(FN<0)FN=G.nodes.findIndex(n=>n[0]==lab(F.bus[1]))}
+if(F.line){const a=lab(F.line[0]),b=lab(F.line[1]);
+  FE=G.edges.findIndex(e=>{const x=G.nodes[e[0]][0],y=G.nodes[e[1]][0];return (x==a&&y==b)||(x==b&&y==a)})}
+const ENDS=FE>=0?[G.edges[FE][0],G.edges[FE][1]]:[], HOT=i=>i===FN||ENDS.includes(i);
+const FTXT=FN>=0?`${G.nodes[FN][1]} ${G.nodes[FN][0]}`:FE>=0?`선로 ${G.nodes[ENDS[0]][0]}–${G.nodes[ENDS[1]][0]}`:'';
+const nodes=()=>G.nodes.map((n,i)=>{const sz=n[1]=='3권선'?6:(n[3]?13:9);return {name:String(i),x:G.layouts[LAY][i][0]*1000,y:G.layouts[LAY][i][1]*1000,
+  symbolSize:i===FN?sz*2.2:HOT(i)?sz*1.5:sz,symbol:n[1]=='3권선'?'diamond':n[3]?'rect':'circle',
+  itemStyle:i===FN?{color:BAD.has(i)?D.amb:col(n[1]),borderColor:C.text,borderWidth:3,shadowBlur:22,shadowColor:BAD.has(i)?D.amb:col(n[1])}
+    :{color:BAD.has(i)?D.amb:col(n[1]),borderColor:C.surface,borderWidth:1.5,shadowBlur:BAD.has(i)?12:0,shadowColor:D.amb},
+  label:HOT(i)?{show:true,formatter:n[0],position:'right',fontSize:13,fontWeight:700,color:C.text}
+    :{show:!many,formatter:n[0],position:'right',fontSize:9,color:C.muted}}});
+// 강조한 것을 가운데로 · 조금 확대
+const mid=()=>{const P=G.layouts[LAY],k=FN>=0?[FN]:ENDS;return [k.reduce((s,i)=>s+P[i][0],0)/k.length*1000,k.reduce((s,i)=>s+P[i][1],0)/k.length*1000]};
 ch.setOption({animationDurationUpdate:300,
-  title:{text:`계통도 · ${t+1} H`,subtext:'선 색 = 부하율 · 주황 = 한계를 넘은 버스 · 버스를 끌면 자리가 기억됩니다 · 누르면 24시간 그래프',left:'center',top:6,
+  title:{text:`계통도 · ${t+1} H${FTXT?' · '+FTXT+' 강조':''}`,subtext:'선 색 = 부하율 · 주황 = 한계를 넘은 버스 · 버스를 끌면 자리가 기억됩니다 · 누르면 24시간 그래프',left:'center',top:6,
     textStyle:{color:C.text,fontSize:13,fontWeight:600},subtextStyle:{color:C.muted,fontSize:11}},
   tooltip:{confine:true,backgroundColor:DK?'#22252c':'#fff',borderColor:css.hair,textStyle:{color:C.text,fontSize:12},
     formatter:p=>{if(p.dataType==='edge'){const e=G.edges[p.dataIndex],v=L[p.dataIndex];
       return `${G.nodes[e[0]][0]} — ${G.nodes[e[1]][0]}<br>${e[2]}${v!=null?`<br>부하율 <b>${v} %</b>`:''}`}
       const n=G.nodes[p.dataIndex],v=VM[p.dataIndex];return `<b>${n[1]} ${n[0]}</b>${n[3]?' · slack':''}${v!=null?`<br>전압 ${v.toFixed(4)} pu`:''}${BAD.has(p.dataIndex)?'<br><b style="color:'+D.amb+'">한계 넘음</b>':''}`}},
   series:[{type:'graph',layout:'none',roam:true,draggable:true,scaleLimit:{min:.4,max:8},top:70,bottom:20,left:20,right:20,data:nodes(),
-    links:G.edges.map((e,i)=>({source:String(e[0]),target:String(e[1]),
-      lineStyle:{color:e[2]=='IC'?'#a77bd9':heat(L[i]),width:e[2]=='IC'?1.6:(L[i]!=null?1.2+Math.min(L[i],150)/40:1.2),type:e[2]=='IC'?'dashed':'solid',opacity:1}})),
+    links:G.edges.map((e,i)=>{const w=e[2]=='IC'?1.6:(L[i]!=null?1.2+Math.min(L[i],150)/40:1.2),c=e[2]=='IC'?'#a77bd9':heat(L[i]);
+      return {source:String(e[0]),target:String(e[1]),
+        lineStyle:i===FE?{color:L[i]>100?D.amb:C.text,width:w+4,type:e[2]=='IC'?'dashed':'solid',opacity:1,shadowBlur:14,shadowColor:L[i]>100?D.amb:C.text}
+          :{color:c,width:w,type:e[2]=='IC'?'dashed':'solid',opacity:1}}}),
     emphasis:{focus:'adjacency',label:{show:true,color:C.text}}}]});
+if(FN>=0||FE>=0){ch.setOption({series:[{center:mid(),zoom:1.6}]});
+  // 처음에 이웃만 밝게 (+ 버스면 값 말풍선) — 마우스가 움직이면 풀리지만 위 크기 · 테두리 강조는 남는다
+  // ⚠️ showTip 은 선로(edge)를 못 가리킨다 — dataIndex 를 버스 번호로 읽어 엉뚱한 버스에 뜬다(2026-11-30 확인)
+  setTimeout(()=>{if(FN>=0){ch.dispatchAction({type:'highlight',seriesIndex:0,dataIndex:FN});ch.dispatchAction({type:'showTip',seriesIndex:0,dataIndex:FN})}
+    else ch.dispatchAction({type:'highlight',seriesIndex:0,dataType:'edge',dataIndex:FE})},450)}
 // 배치 고르기 · 자리 되돌리기
 const NAME={spread:'퍼짐',layered:'층'};
 function bar(){const b=document.getElementById('lay');b.innerHTML='';for(const k of ['spread','layered']){if(!G.layouts[k])continue;
   const x=document.createElement('button');x.textContent=NAME[k];x.style.cssText=`border:0;border-radius:7px;padding:4px 12px;font:600 12px inherit;cursor:pointer;background:${k===LAY?C.text:'transparent'};color:${k===LAY?C.surface:C.muted}`;
-  x.onclick=()=>{if(k===LAY)return;LAY=k;G.layout=k;ch.setOption({series:[{data:nodes()}]});bar();send('topo:layout:'+k)};b.append(x)}
+  x.onclick=()=>{if(k===LAY)return;LAY=k;G.layout=k;ch.setOption({series:[Object.assign({data:nodes()},FN>=0||FE>=0?{center:mid()}:{})]});bar();send('topo:layout:'+k)};b.append(x)}
   document.getElementById('reset').style.opacity=G.moved&&G.moved[LAY]?1:.45}
 bar(); document.getElementById('reset').onclick=()=>send('topo:reset:'+LAY);
 // 끌기 — 놓으면 그 배치의 자리 전부를 알린다(앱이 계통마다 · 배치마다 기억한다). 거의 안 움직였으면 누른 것이다.

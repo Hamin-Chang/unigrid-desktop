@@ -258,7 +258,13 @@ function frame(script,d,cls){
 const el=h=>{const t=document.createElement('template');t.innerHTML=h.trim();return t.content.firstChild};
 const chartOf=(kind,extra)=>{const src=kind==='vser'?DET.vser[ST.bus]:kind==='aser'?DET.aser[ST.bus]:kind==='freq'?DET.freq:DET.hours[ST.hour][kind];
   return frame(JS.detail,Object.assign({kind},src||{title:kind==='aser'?'DC 버스에는 위상각이 없습니다 — 위상각은 AC 버스에서만 정의됩니다':'그릴 값이 없습니다',y:[]},extra||{}))};
-const topoOf=()=>frame(JS.topo,{topo:DET.topo,t:ST.hour});
+const topoOf=focus=>{const f=frame(JS.topo,{topo:DET.topo,t:ST.hour,focus});f._focus=focus;return f};
+// 그래프 · 표에서 누른 대상을 계통도에서 강조해 띄운다 (2026-11-30). 대상 글 = 'AC 106' · 'DC 3' · '206–210'
+function targetOf(t){t=String(t).trim();let m=t.match(/^(AC|DC|3권선)\s+(\S+)$/);if(m)return{bus:[m[1],m[2]]};
+  m=t.match(/^(\S+?)\s*[–-]\s*(\S+)$/);return m?{line:[m[1],m[2]]}:null}
+function focusTopo(t){const f=targetOf(t); if(!f)return;
+  if(!DET.topo)return toast('이 계통은 버스가 많아 계통도를 그리지 않습니다');
+  sheet(`${ST.hour+1} H · 계통도 — ${f.bus?f.bus.join(' '):'선로 '+f.line.join('–')}`,topoOf(f))}
 
 // ── 화면마다
 function render(){
@@ -327,16 +333,19 @@ function detailsView(V,dyn){
   const iV=H.indexOf('VM[pu]'), iLo=H.indexOf('Vmin[pu]'), iHi=H.indexOf('Vmax[pu]'), iL=H.indexOf('Loading[%]');
   const isBad=r=>iL>=0?r[iL]>100:(iV>=0&&iLo>=0&&(r[iV]>r[iHi]+1e-9||r[iV]<r[iLo]-1e-9));
   const want=ST.find.split(/[\s,]+/).filter(Boolean), idc=ST.rtab==='선로 조류'?[0,1]:[0];
+  // 줄을 누르면 계통도에서 그 버스 · 선로 (2026-11-30)
+  const tgt=r=>H[0]==='Bus'?`${ST.rtab.startsWith('DC')?'DC':'AC'} ${+r[0]}`:H[0]==='From'&&H[1]==='To'?`${+r[0]}–${+r[1]}`:'';
   const all=T.hours[ST.hour], rows=want.length?all.filter(r=>idc.some(i=>want.includes(String(r[i])))):all, nbad=all.filter(isBad).length;
   const p=el(`<div class="panel tablepanel"><div class="tbar"><div class="seg">${names.map(n=>`<button aria-pressed="${n===ST.rtab}" data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div>
     <span class="count">${ST.hour+1} H</span><span style="flex:1"></span>
     <input id="find" type="search" placeholder="버스 번호로 찾기 — 예: 106 107" value="${esc(ST.find)}" aria-label="버스 번호로 찾기"><span class="count">${rows.length}줄</span><button class="cbtn" id="colpick" style="min-width:0;padding:8px 14px">열 선택</button></div>
     ${nbad?`<div class="legend"><i></i>빨강 = ${ST.rtab==='선로 조류'?'부하율이 100 % 를 넘은 선로':'전압이 한계를 벗어난 버스'} ${nbad}곳</div>`:''}
     <div class="scroll"><table><thead><tr>${keep.map(i=>`<th>${esc(H[i])}</th>`).join('')}</tr></thead><tbody>${
-      rows.map(r=>`<tr class="${isBad(r)?'bad':''}">${keep.map(i=>`<td>${r[i]==null?'—':r[i]}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${keep.length}" style="text-align:left;color:var(--muted)">찾는 번호의 줄이 없습니다</td></tr>`}</tbody></table></div></div>`);
+      rows.map(r=>`<tr class="${isBad(r)?'bad':''}"${tgt(r)?` data-t="${esc(tgt(r))}" title="누르면 계통도에서 위치" style="cursor:pointer"`:''}>${keep.map(i=>`<td>${r[i]==null?'—':r[i]}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${keep.length}" style="text-align:left;color:var(--muted)">찾는 번호의 줄이 없습니다</td></tr>`}</tbody></table></div></div>`);
   p.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{ST.rtab=b.dataset.n;ST.find='';render()});
   p.querySelector('#find').onchange=e=>{ST.find=e.target.value.trim();render()};
   p.querySelector('#colpick').onclick=colSheet;
+  p.querySelectorAll('tr[data-t]').forEach(tr=>tr.onclick=()=>focusTopo(tr.dataset.t));
   V.append(p);
 }
 // 「열 선택」 — 표마다 보일 열을 고른다. 고른 것은 이 컴퓨터에 기억한다.
@@ -370,8 +379,9 @@ const table=(head,rows,bad)=>`<table><thead><tr>${head.map(h=>`<th style="text-a
   rows.map(r=>`<tr>${r.map(x=>`<td style="text-align:left" class="${bad&&bad(r)?'bad':''}">${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 function card(key){                        // 앱에서 개요 카드를 누르면 그 카드가 커진다 — 여기서도 같은 창
   const s=DATA.snap[ST.hour], H=`${ST.hour+1} H · `, toDetails=t=>['그래프와 표에서 보기 →',()=>{ST.gtab=t;go('details')}];
-  if(key==='viol')return sheet(H+'살펴볼 곳',`<p>넘음 → 한계 도달 → 근접 차례. 넘은 비율이 큰 것부터 ${s.work.length}줄.</p>`+
+  if(key==='viol'){sheet(H+'살펴볼 곳',`<p>넘음 → 한계 도달 → 근접 차례. 넘은 비율이 큰 것부터 ${s.work.length}줄. 줄을 누르면 계통도에서 위치.</p>`+
     table(['상태','종류','대상','값','한계','넘은 양 · 여유'],s.work.map(r=>r.slice(0,6)),r=>r[0]==='넘음'),{link:['점검에서 보기 →',()=>go('check')]});
+    $('mbody').querySelectorAll('tbody tr').forEach((tr,i)=>{if(!targetOf(s.work[i][2]))return;tr.style.cursor='pointer';tr.onclick=()=>focusTopo(s.work[i][2])});return}
   if(key==='volt'||key==='kvolt')return sheet(H+'버스 전압',chartOf('volt'),{link:toDetails('volt')});
   if(key==='load'||key==='kload')return sheet(H+'선로 부하율',chartOf('load'),{link:toDetails('load')});
   if(key==='topo')return sheet(H+'계통도',topoOf(),{link:toDetails('topo')});
@@ -437,6 +447,7 @@ addEventListener('message',e=>{
   if(p[0]==='time'){ST.hour=+p[1];closeSheet();go('overview');if(ST.route==='overview')render()}
   else if(p[0]==='card')card(p[1]);
   else if(p[0]==='line')line(p[1],p[2]);
+  else if(p[0]==='focus')focusTopo(p.slice(1).join(':'));
   else if(p[0]==='details')go(ST.route.startsWith('dynamic')?'dynamic-details':'details');
   else if(p[0]==='esc')closeSheet();
   else if(p[0]==='topo'){const T=DET.topo, k=p[1];
@@ -609,7 +620,7 @@ function serverView(V,P){
 }
 
 let TOPO0=null;
-function retopo(){document.querySelectorAll('#view iframe, #mbody iframe').forEach(f=>{try{if(f.contentWindow.__isTopo)f.replaceWith(topoOf())}catch(e){}})}
+function retopo(){document.querySelectorAll('#view iframe, #mbody iframe').forEach(f=>{try{if(f.contentWindow.__isTopo)f.replaceWith(topoOf(f._focus))}catch(e){}})}
 function boot(d,det,j,sc,st){
   DATA=d;DET=det;JS=j;SCN=sc; TOPO0=det.topo?JSON.parse(JSON.stringify(det.topo)):null;
   const I=det.info; $('f-ac').textContent=I.n_ac; $('f-dc').textContent=I.n_dc; $('f-mva').textContent=I.baseMVA;

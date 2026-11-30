@@ -267,6 +267,16 @@ try:
         print("   떠 있는 창:", m.windowTitle() if m else None, flush=True)
         if m: m.close()
     QTimer.singleShot(2500, _close); js(TF + ".send('topo:bus:5')"); pump(3.5)
+    # ── 그래프 · 표에서 누르면 계통도가 그 버스 · 선로를 강조해 뜸 (2026-11-30)
+    num = lambda v: v if isinstance(v, (int, float)) and not isinstance(v, bool) else -1
+    MF = "document.querySelector('#mbody iframe').contentWindow"
+    js("ST.gtab='volt';ST.gsub=0;go('details')"); pump(2.5)
+    js("document.querySelector('#view iframe').contentWindow.eval(`focusOn(busTarget(D.bus.kind[0],D.bus.names[0]))`)"); pump(2.0)
+    ok("전압 그래프 → 계통도에서 그 버스 강조", js("!$('modal').hidden") is True and num(js(MF + ".eval('FN')")) >= 0, js("$('mtitle').textContent"))
+    js("closeSheet()"); pump(0.5); js("ST.rtab='선로 조류';render()"); pump(1.5)
+    js("document.querySelector('#view tr[data-t]').click()"); pump(2.0)
+    ok("선로 표 줄 → 계통도에서 그 선로 강조", num(js(MF + ".eval('FE')")) >= 0, js("$('mtitle').textContent"))
+    js("closeSheet()"); pump(0.5)
     print("[4] ⚙ AC 조정 · ⚙ 부하 · 고르는 판 · 대화 상자 · 24시간 창", flush=True)
     solve("ACDC_case24_MatACDC.xlsx")
     js("go('data')"); pump(2.0)
