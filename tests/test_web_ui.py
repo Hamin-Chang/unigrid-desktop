@@ -12,6 +12,8 @@
 """
 import os, sys, time, json
 from pathlib import Path
+# 한국어 윈도우에서 출력을 파일로 돌리면 cp949 라 ✅ · 🚨 에서 죽는다(2026-11-30 윈도우 확인)
+if hasattr(sys.stdout, "reconfigure"): sys.stdout.reconfigure(encoding="utf-8")
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "src"))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -317,4 +319,14 @@ finally:
         elif PF.exists(): PF.unlink()
     except Exception: pass
 sys.stdout.flush()
-os._exit(1 if bad_n else 0)
+_code = 1 if bad_n else 0
+if sys.platform == "win32":
+    # 윈도우는 엔진(MATLAB Runtime)이 같은 프로세스 안에서 돈다. 엔진을 한 번 쓰면
+    # os._exit · TerminateProcess 로는 프로세스가 안 끝났고, sys.exit(정상 종료)는 끝났다
+    # (2026-11-30 윈도우 exit_check · regress.py). → 앱이 끝나는 길(창 닫기 → sys.exit)을 따른다.
+    try:
+        win.close(); pump(1.0)
+    except Exception:
+        pass
+    sys.exit(_code)
+os._exit(_code)

@@ -13,6 +13,7 @@
     python tests/regress.py              # 견주기 (기본)
     python tests/regress.py --save       # 지금 결과를 기준으로 삼기 (처음 한 번, 또는 의도적으로 바뀌었을 때)
     python tests/regress.py --only 71bus # 이름에 그 글자가 든 케이스만
+    python tests/regress.py --tol 1e-9   # 윈도우 — 상대 차이 1e-9 까지는 같음으로 (기준값은 맥 결과)
 
 통과 기준 (§6.2 ①층)
     모든 값의 차이가 0.00e+00. 달라졌으면 **왜 달라졌는지 한 줄로 댈 수 있어야** 한다.
@@ -132,8 +133,12 @@ def run_case(app_engine, load_case, path: Path):
     return f
 
 
-def compare(old: dict, new: dict) -> list[str]:
-    """다른 곳을 사람이 읽을 수 있게 돌려준다. 같으면 빈 목록."""
+def compare(old: dict, new: dict, tol: float = 0.0) -> list[str]:
+    """다른 곳을 사람이 읽을 수 있게 돌려준다. 같으면 빈 목록.
+
+    tol = 상대 차이 |기준 − 지금| / max(|기준|, 1) 의 허용값. 기본 0 = 한 비트라도 다르면 바뀜.
+    윈도우 엔진은 맥 기준값과 상대 1e-10 안쪽으로 다르다(2026-11-30 · MATLAB Runtime 반올림)
+    → 윈도우에서는 `--tol 1e-9` 로 돌린다."""
     bad: list[str] = []
     for key in sorted(set(old) | set(new)):
         if key not in old:
@@ -152,9 +157,10 @@ def compare(old: dict, new: dict) -> list[str]:
         # NaN 자리가 서로 다른 것도 잡는다 (한쪽만 NaN 이면 값이 바뀐 것)
         nan_moved = int(np.sum(np.isnan(a) != np.isnan(b)))
         m = float(np.max(d)) if d.size else 0.0
-        if m > 0 or nan_moved:
+        r = float(np.max(d / np.maximum(np.abs(np.nan_to_num(a)), 1.0))) if d.size else 0.0
+        if r > tol or nan_moved:
             where = np.unravel_index(int(np.argmax(d)), d.shape) if d.size else ()
-            msg = f"      {key}: 최대 차이 {m:.3e} (자리 {where})"
+            msg = f"      {key}: 최대 차이 {m:.3e} (자리 {where}) · 상대 {r:.2e}"
             if nan_moved:
                 msg += f" · 빈칸이 바뀐 곳 {nan_moved}개"
             bad.append(msg)
@@ -165,6 +171,8 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="UNIGRID 회귀 — 한 명령으로")
     ap.add_argument("--save", action="store_true", help="지금 결과를 기준으로 삼는다")
     ap.add_argument("--only", metavar="글자", help="이름에 그 글자가 든 케이스만")
+    ap.add_argument("--tol", type=float, default=0.0, metavar="상대",
+                    help="상대 차이 허용값 (기본 0 · 윈도우는 1e-9)")
     args = ap.parse_args()
 
     files = case_files(args.only)
@@ -204,7 +212,7 @@ def main() -> int:
 
         with np.load(ref) as z:
             old = {k: z[k] for k in z.files}
-        bad = compare(old, new)
+        bad = compare(old, new, args.tol)
         if bad:
             print(f"바뀜  ({dt:.2f}초)")
             for line in bad:
