@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import os
 import time
 from pathlib import Path
@@ -375,7 +376,7 @@ body{font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
 .card.click:hover{transform:translateY(-3px);box-shadow:0 14px 34px rgba(16,24,40,.10)}
 @keyframes rise{to{opacity:1;transform:none}}
 .kpi .t{font-size:13px;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
-.kpi .ic{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;font-weight:800;background:var(--soft)}
+.kpi .ic{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;font-weight:800;background:var(--soft);font-size:17px}
 .kpi .v{font-size:30px;font-weight:750;margin-top:6px;letter-spacing:-.5px}
 .kpi .n{font-size:12.5px;color:var(--muted);margin-top:2px}
 .kpi.warn .ic{background:var(--warnbg);color:var(--ambt)} .kpi.ok .ic{background:var(--okbg);color:#1f8a4c}
@@ -397,7 +398,7 @@ tr:hover td{background:var(--soft)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .chip{font-size:12px;padding:3px 9px;border-radius:8px;background:var(--soft);color:var(--text);opacity:0;animation:rise .35s ease forwards}
 .empty{display:grid;place-items:center;text-align:center;padding:22px 10px;color:var(--muted);font-size:13px}
-.empty b{display:block;font-size:22px;color:#1f8a4c;margin-bottom:6px}
+.empty b{display:block;font-size:26px;color:#1f8a4c;margin-bottom:6px}
 .empty .ti{font-size:14px;font-weight:700;color:var(--text);margin-bottom:2px}
 .sum{position:relative;overflow:hidden}
 .sum .big{font-size:20px;font-weight:750;margin-top:12px}
@@ -440,7 +441,7 @@ function clickColumn(ch,si,n,f){ch.getZr().on('click',e=>{if(!ch.containPixel('g
 // 숫자 카드 넷 — [키, 제목, 숫자, 단위, 설명, 경고, 기호, 좋음]
 function kpis(K){const kr=el('<div class="kpis"></div>');W.append(kr);
   for(const [key,t,v,u,n,warn,ic,ok] of K){
-    const c=el(`<div class="card kpi ${warn?'warn':ok?'ok':''}"><div class="t">${t}<span class="ic">${ic}</span></div>
+    const c=el(`<div class="card kpi ${warn?'warn':ok?'ok':''}"><div class="t">${t}<span class="ic">${ico(ic)}</span></div>
       <div class="v"><span class="num" data-v="${v??''}">${v==null?'—':0}</span> <small style="font-size:15px">${v==null?'':u}</small></div>
       <div class="n">${n}</div></div>`);
     c.style.animationDelay=(delay+=60)+'ms';if(key){c.classList.add('click');c.onclick=()=>go(key,c)}kr.append(c)}
@@ -459,7 +460,7 @@ function violTable(rows,{n=6,kind=true,status=true,focus=false}={}){
     tb.append(tr)});
   setTimeout(()=>t.querySelectorAll('.bar i').forEach(b=>b.style.width=b.dataset.w+'%'),500);
   return t}
-function empty(mark,title,note){return `<div class="empty"><div><b>${mark}</b><div class="ti">${title}</div>${note}</div></div>`}
+function empty(mark,title,note){return `<div class="empty"><div><b>${ico(mark)}</b><div class="ti">${title}</div>${note}</div></div>`}
 function chips(items){return `<div class="chips">${items.map((x,i)=>`<span class="chip" style="animation-delay:${400+i*40}ms">${x}</span>`).join('')}</div>`}
 
 // 버스 전압 — 버스 순서대로 점 + 선 · 한계 점선
@@ -503,21 +504,46 @@ function topoChart(id){if(!D.topo)return;const ch=chart(id),col=k=>k=='DC'?'#7fb
 function parts(){return [`AC ${D.n_ac}`].concat(D.n_dc?[`DC ${D.n_dc}`]:[]).concat(D.n_icn?[`IC ${D.n_icn}`]:[]).join(' · ')}
 """
 
+
+# ── 아이콘 (2026-11-30) — Tabler Icons 3.19.0 (MIT · web/icons/LICENSE) 의 SVG 를 묶음 하나로 ──
+# 화면에서는 ico('gauge') → <svg class="ico"><use href="#i-gauge"/></svg>. 선 색 = 글자색(currentColor).
+# ui.html 의 묶음도 이 함수로 만든다(web/icons/build_sprite.py). 아이콘을 더하면 SVG 를 넣고 그 script 를 다시 돌린다.
+ICON_DIR = WEB / "icons"
+ICON_CSS = (".ico{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;"
+            "stroke-linejoin:round;vertical-align:-.2em;flex:none}")
+
+
+def icon_sprite() -> str:
+    out = []
+    for f in sorted(ICON_DIR.glob("*.svg")):
+        inner = re.sub(r"\s+", " ", re.search(r"<svg[^>]*>(.*)</svg>", f.read_text(encoding="utf-8"), re.S).group(1)).strip()
+        if f.stem.endswith("-filled"):
+            inner = f'<g fill="currentColor" stroke="none">{inner}</g>'
+        out.append(f'<symbol id="i-{f.stem}" viewBox="0 0 24 24">{inner}</symbol>')
+    return '<svg id="sprite" xmlns="http://www.w3.org/2000/svg" style="display:none">' + "".join(out) + "</svg>"
+
+
+# 그래프 · 카드 iframe 은 따로 된 문서라 묶음을 자기 안에 넣는다
+COMMON_JS = ("if(!document.getElementById('sprite'))document.body.insertAdjacentHTML('beforeend',"
+             + json.dumps(icon_sprite() + "<style>" + ICON_CSS + ".kpi .ic .ico{width:18px;height:18px}"
+                          ".empty b .ico{width:28px;height:28px}</style>", ensure_ascii=False) + ");\n"
+             + "const ico=n=>`<svg class=\"ico\" aria-hidden=\"true\"><use href=\"#i-${n}\"/></svg>`;\n" + COMMON_JS)
+
 # ── 스냅샷 결과 개요 ──
 SNAP_JS = r"""
 W.classList.add('snap');
 const ndev=D.n_gen_lim+D.n_ic_lim, nviol=D.n_v+D.n_l;
 kpis([
- ['conv','① 수렴',D.iters,D.iters?'회':'—',D.mis!=null?`불평형 ${D.mis.toExponential(1)}`:'반복 기록 없음',!D.conv,D.conv?'✓':'!',D.conv],
- ['kvolt','② 버스 전압',D.n_v,'곳',`넘음 · 근접 ${D.n_near}`,D.n_v>0,'↕',D.n_v==0&&D.n_near==0],
- ['kload','③ 열 용량',D.top?D.n_l:null,D.top?'곳':'—',D.top?`넘음 · 최대 ${D.top[0].toFixed(0)} %`:'선로 정격이 안 적힘',D.n_l>0,'≡',!!D.top&&D.n_l==0],
- ['kdev','④ 설비 한계',ndev,'대',D.n_ic?`발전기 ${D.n_gen_lim} · 변환기 ${D.n_ic_lim}/${D.n_ic}`:`발전기 ${D.n_gen_lim}`,ndev>0,'⚙',ndev==0]]);
+ ['conv','① 수렴',D.iters,D.iters?'회':'—',D.mis!=null?`불평형 ${D.mis.toExponential(1)}`:'반복 기록 없음',!D.conv,D.conv?'circle-check':'alert-circle',D.conv],
+ ['kvolt','② 버스 전압',D.n_v,'곳',`넘음 · 근접 ${D.n_near}`,D.n_v>0,'bolt',D.n_v==0&&D.n_near==0],
+ ['kload','③ 열 용량',D.top?D.n_l:null,D.top?'곳':'—',D.top?`넘음 · 최대 ${D.top[0].toFixed(0)} %`:'선로 정격이 안 적힘',D.n_l>0,'temperature',!!D.top&&D.n_l==0],
+ ['kdev','④ 설비 한계',ndev,'대',D.n_ic?`발전기 ${D.n_gen_lim} · 변환기 ${D.n_ic_lim}/${D.n_ic}`:`발전기 ${D.n_gen_lim}`,ndev>0,'gauge',ndev==0]]);
 
 const tc=add(el(`<div class="card"><div class="head"><h3>살펴볼 곳</h3>
   <span class="sub">넘음 ${nviol} · 한계 도달 ${D.n_reach} · 근접 ${D.n_near} — 줄을 누르면 전부</span></div></div>`),'viol');
 if(D.work.length){tc.append(violTable(D.work));
   if(D.work.length>6)tc.append(el(`<div class="sub" style="margin-top:8px">+ ${D.work.length-6}건 더 — 누르면 전부 보입니다</div>`))}
-else tc.insertAdjacentHTML('beforeend',empty('✓','살펴볼 곳이 없습니다','한계를 넘거나 가까운 곳이 없습니다'));
+else tc.insertAdjacentHTML('beforeend',empty('circle-check','살펴볼 곳이 없습니다','한계를 넘거나 가까운 곳이 없습니다'));
 
 const r0=D.work.find(r=>r[0]=='넘음');
 add(el(`<div class="card sum"><div id="topo"></div><div style="position:relative;z-index:1">
@@ -541,16 +567,16 @@ CHECK_JS = r"""
 W.classList.add('half');
 const V=D.vrows, Lr=D.lrows;
 kpis([
- [null,'전압 위반',V.length,'곳',V.length?`최대 ${V[0][5]} pu`:`근접 ${D.near_v.length}`,V.length>0,'↕',!V.length],
- [null,'과부하 선로',D.top?Lr.length:null,D.top?'곳':'—',D.top?`최대 ${D.top[0].toFixed(0)} %`:'선로 정격이 안 적힘',Lr.length>0,'≡',!!D.top&&!Lr.length],
- [null,'변환기 한계',D.n_ic_lim,'대',D.n_ic?`변환기 ${D.n_ic}대 중`:'변환기 없음',D.n_ic_lim>0,'⇄',D.n_ic>0&&D.n_ic_lim==0],
- [null,'발전기 한계',D.n_gen_lim,'대','출력 한계에 닿은 발전기',D.n_gen_lim>0,'⚙',D.n_gen_lim==0]]);
+ [null,'전압 위반',V.length,'곳',V.length?`최대 ${V[0][5]} pu`:`근접 ${D.near_v.length}`,V.length>0,'bolt',!V.length],
+ [null,'과부하 선로',D.top?Lr.length:null,D.top?'곳':'—',D.top?`최대 ${D.top[0].toFixed(0)} %`:'선로 정격이 안 적힘',Lr.length>0,'temperature',!!D.top&&!Lr.length],
+ [null,'변환기 한계',D.n_ic_lim,'대',D.n_ic?`변환기 ${D.n_ic}대 중`:'변환기 없음',D.n_ic_lim>0,'arrows-exchange',D.n_ic>0&&D.n_ic_lim==0],
+ [null,'발전기 한계',D.n_gen_lim,'대','출력 한계에 닿은 발전기',D.n_gen_lim>0,'building-factory-2',D.n_gen_lim==0]]);
 
 function section(title,n){return add(el(`<div class="card"><div class="head"><h3>${title}<span class="cnt ${n?'warn':''}">${n}</span></h3></div></div>`))}
 function rowsOrEmpty(c,rows,near,nearNote,title,note){
-  if(!rows.length&&!near.length){c.insertAdjacentHTML('beforeend',empty('✓',title,note));return}
+  if(!rows.length&&!near.length){c.insertAdjacentHTML('beforeend',empty('circle-check',title,note));return}
   if(rows.length)c.append(violTable(rows,{n:99,kind:false,status:false,focus:true}));
-  else c.insertAdjacentHTML('beforeend',`<div class="sub" style="font-weight:700">✓ ${title}</div>`);
+  else c.insertAdjacentHTML('beforeend',`<div class="sub" style="font-weight:700">${ico('circle-check')} ${title}</div>`);
   if(near.length)c.insertAdjacentHTML('beforeend',`<div class="sub" style="margin-top:12px;font-weight:700">근접 ${near.length}곳 · ${nearNote}</div>${chips(near)}`)}
 
 rowsOrEmpty(section('전압 위반',V.length),V,D.near_v.map(r=>`${r[0]}  ${r[1]}`),`한계까지 ${D.near_pu} pu 안`,
@@ -563,11 +589,11 @@ if(D.top){
   add(el(`<div class="card"><div class="head"><h3>선로 부하율</h3><span class="sub">높은 것부터 · 점선 = 100 %</span></div>
     <div id="load" class="chart" style="height:260px"></div></div>`));
 }else{const c=section('과부하 선로',0);c.style.gridColumn='1/3';
-  c.insertAdjacentHTML('beforeend',empty('—','부하율을 잴 수 없습니다','선로에 정격(용량)이 안 적혀 있습니다 — 계통 데이터의 rateA 열에 넣으면 판정합니다'))}
+  c.insertAdjacentHTML('beforeend',empty('ruler-off','부하율을 잴 수 없습니다','선로에 정격(용량)이 안 적혀 있습니다 — 계통 데이터의 rateA 열에 넣으면 판정합니다'))}
 for(const nm of ['변환기 한계','발전기 한계']){const [cols,rows]=D.dev[nm];const c=section(nm,rows.length);
   if(rows.length)c.insertAdjacentHTML('beforeend',`<table><thead><tr>${cols.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${
     rows.map((r,i)=>`<tr>${r.map(x=>`<td style="animation-delay:${300+i*60}ms">${x}</td>`).join('')}</tr>`).join('')}</tbody></table>`);
-  else c.insertAdjacentHTML('beforeend',`<div class="sub"><span style="color:#1f8a4c">✓</span>&nbsp; 한계에 닿은 ${nm=='변환기 한계'?'변환기':'발전기'}가 없습니다</div>`)}
+  else c.insertAdjacentHTML('beforeend',`<div class="sub"><span style="color:#1f8a4c">${ico('circle-check')}</span>&nbsp; 한계에 닿은 ${nm=='변환기 한계'?'변환기':'발전기'}가 없습니다</div>`)}
 voltChart('volt',D.bus);if(D.top)loadBars('load',D.loads,8);
 """
 
@@ -576,10 +602,10 @@ DYN_JS = r"""
 W.classList.add('dyn');
 const N=D.n_t, H=[...Array(N).keys()].map(k=>`${k+1} H`);
 kpis([
- [null,'① 수렴',N,'시각',D.conv?'모두 수렴':'수렴 못 한 시각 있음',!D.conv,D.conv?'✓':'!',D.conv],
- [null,'② 버스 전압',D.hours_v.length,'시간',D.wv?`최대 ${D.wv[2]>=0?'+':''}${D.wv[2].toFixed(3)} · ${D.wv[0]+1} H`:'넘은 시각 없음',D.hours_v.length>0,'↕',!D.hours_v.length],
- [null,'③ 열 용량',D.rated?D.hours_l.length:null,D.rated?'시간':'—',D.rated?(D.wl?`최대 ${D.wl[2].toFixed(0)} % · ${D.wl[0]+1} H`:'넘은 시각 없음'):'선로 정격이 안 적힘',D.hours_l.length>0,'≡',D.rated&&!D.hours_l.length],
- [null,'④ 설비 한계',D.hours_d.length,'시간','한계에 닿은 시각',D.hours_d.length>0,'⚙',!D.hours_d.length]]);
+ [null,'① 수렴',N,'시각',D.conv?'모두 수렴':'수렴 못 한 시각 있음',!D.conv,D.conv?'circle-check':'alert-circle',D.conv],
+ [null,'② 버스 전압',D.hours_v.length,'시간',D.wv?`최대 ${D.wv[2]>=0?'+':''}${D.wv[2].toFixed(3)} · ${D.wv[0]+1} H`:'넘은 시각 없음',D.hours_v.length>0,'bolt',!D.hours_v.length],
+ [null,'③ 열 용량',D.rated?D.hours_l.length:null,D.rated?'시간':'—',D.rated?(D.wl?`최대 ${D.wl[2].toFixed(0)} % · ${D.wl[0]+1} H`:'넘은 시각 없음'):'선로 정격이 안 적힘',D.hours_l.length>0,'temperature',D.rated&&!D.hours_l.length],
+ [null,'④ 설비 한계',D.hours_d.length,'시간','한계에 닿은 시각',D.hours_d.length>0,'gauge',!D.hours_d.length]]);
 
 // 시간대별 위반 — ECharts heatmap · 칸을 누르면 그 시각의 개요로
 const hc=add(el(`<div class="card"><div class="head"><h3>시간대별 위반<span class="cnt ${D.n_keys?'warn':''}">${D.n_keys}</span></h3>
@@ -598,7 +624,7 @@ if(D.n_keys){const hgt=34+26*D.heat_keys.length;
     series:[{type:'heatmap',data:pts,animationDelay:i=>(i%N)*15,
       markArea:D.t_bad!=null?{silent:true,itemStyle:{color:'rgba(245,163,0,.10)'},data:[[{xAxis:H[D.t_bad]},{xAxis:H[D.t_bad]}]]}:undefined}]});
   hm.on('click',p=>send('time:'+p.value[0]));stop('heat')}
-else hc.insertAdjacentHTML('beforeend',empty('✓',`${N}개 시각 모두 한계 안입니다`,'전압 · 선로 용량을 넘은 시각이 없습니다'));
+else hc.insertAdjacentHTML('beforeend',empty('circle-check',`${N}개 시각 모두 한계 안입니다`,'전압 · 선로 용량을 넘은 시각이 없습니다'));
 
 // 가장 나쁜 시각
 const nh=new Set(D.hours_v.concat(D.hours_l)).size, b=D.bad_row;
@@ -644,7 +670,7 @@ if(D.rated){const hb=chart('hours');
     series:[{type:'bar',data:D.tops.map(v=>({value:v,itemStyle:{color:v>100?D.amb:C.accent,borderRadius:[4,4,0,0]}})),barMaxWidth:18,
       animationDelay:i=>i*35,markLine:{symbol:'none',silent:true,data:[{yAxis:100}],lineStyle:{color:C.muted,type:'dashed'},label:{formatter:'100%',color:C.muted,position:'insideEndTop'}}}]});
   hb.on('click',p=>send('time:'+p.dataIndex));stop('hours')}
-else document.getElementById('hours').outerHTML=empty('—','부하율을 잴 수 없습니다','선로에 정격(용량)이 안 적혀 있습니다 — 계통 데이터의 rateA 열에 넣으면 그려집니다');
+else document.getElementById('hours').outerHTML=empty('ruler-off','부하율을 잴 수 없습니다','선로에 정격(용량)이 안 적혀 있습니다 — 계통 데이터의 rateA 열에 넣으면 그려집니다');
 topoChart('topo');
 """
 
@@ -738,6 +764,15 @@ const nodes=()=>G.nodes.map((n,i)=>{const sz=n[1]=='3권선'?6:(n[3]?13:9);retur
     :{color:BAD.has(i)?D.amb:col(n[1]),borderColor:C.surface,borderWidth:1.5,shadowBlur:BAD.has(i)?12:0,shadowColor:D.amb},
   label:HOT(i)?{show:true,formatter:n[0],position:'right',fontSize:13,fontWeight:700,color:C.text}
     :{show:!many,formatter:n[0],position:'right',fontSize:9,color:C.muted}}});
+// 그림 칸을 버스 자리의 가로세로 비율에 맞춘다 (2026-11-30). ECharts 는 자리 전체를 칸에 가로 · 세로 따로 늘려 맞추고
+// 점 크기는 가로 배율로만 되돌려서(`_getNodeGlobalScale` = scaleX), 비율이 다르면 원이 타원 · 정사각형이 직사각형이 된다.
+const PAD={l:20,r:20,t:70,b:20};
+function box(){const P=G.layouts[LAY];let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+  for(const [x,y] of P){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+  const W=ch.getWidth()-PAD.l-PAD.r,H=ch.getHeight()-PAD.t-PAD.b,dw=Math.max(x1-x0,(y1-y0)*.05,1e-3),dh=Math.max(y1-y0,(x1-x0)*.05,1e-3),
+    s=Math.min(W/dw,H/dh),w=dw*s,h=dh*s;
+  return {left:PAD.l+(W-w)/2,top:PAD.t+(H-h)/2,width:w,height:h}}
+addEventListener('resize',()=>ch.setOption({series:[box()]}));
 // 강조한 것을 가운데로 · 조금 확대
 const mid=()=>{const P=G.layouts[LAY],k=FN>=0?[FN]:ENDS;return [k.reduce((s,i)=>s+P[i][0],0)/k.length*1000,k.reduce((s,i)=>s+P[i][1],0)/k.length*1000]};
 ch.setOption({animationDurationUpdate:300,
@@ -747,7 +782,7 @@ ch.setOption({animationDurationUpdate:300,
     formatter:p=>{if(p.dataType==='edge'){const e=G.edges[p.dataIndex],v=L[p.dataIndex];
       return `${G.nodes[e[0]][0]} — ${G.nodes[e[1]][0]}<br>${e[2]}${v!=null?`<br>부하율 <b>${v} %</b>`:''}`}
       const n=G.nodes[p.dataIndex],v=VM[p.dataIndex];return `<b>${n[1]} ${n[0]}</b>${n[3]?' · slack':''}${v!=null?`<br>전압 ${v.toFixed(4)} pu`:''}${BAD.has(p.dataIndex)?'<br><b style="color:'+D.amb+'">한계 넘음</b>':''}`}},
-  series:[{type:'graph',layout:'none',roam:true,draggable:true,scaleLimit:{min:.4,max:8},top:70,bottom:20,left:20,right:20,data:nodes(),
+  series:[{type:'graph',layout:'none',roam:true,draggable:true,scaleLimit:{min:.4,max:8},...box(),data:nodes(),
     links:G.edges.map((e,i)=>{const w=e[2]=='IC'?1.6:(L[i]!=null?1.2+Math.min(L[i],150)/40:1.2),c=e[2]=='IC'?'#a77bd9':heat(L[i]);
       return {source:String(e[0]),target:String(e[1]),
         lineStyle:i===FE?{color:L[i]>100?D.amb:C.text,width:w+4,type:e[2]=='IC'?'dashed':'solid',opacity:1,shadowBlur:14,shadowColor:L[i]>100?D.amb:C.text}
@@ -762,7 +797,7 @@ if(FN>=0||FE>=0){ch.setOption({series:[{center:mid(),zoom:1.6}]});
 const NAME={spread:'퍼짐',layered:'층'};
 function bar(){const b=document.getElementById('lay');b.innerHTML='';for(const k of ['spread','layered']){if(!G.layouts[k])continue;
   const x=document.createElement('button');x.textContent=NAME[k];x.style.cssText=`border:0;border-radius:7px;padding:4px 12px;font:600 12px inherit;cursor:pointer;background:${k===LAY?C.text:'transparent'};color:${k===LAY?C.surface:C.muted}`;
-  x.onclick=()=>{if(k===LAY)return;LAY=k;G.layout=k;ch.setOption({series:[Object.assign({data:nodes()},FN>=0||FE>=0?{center:mid()}:{})]});bar();send('topo:layout:'+k)};b.append(x)}
+  x.onclick=()=>{if(k===LAY)return;LAY=k;G.layout=k;ch.setOption({series:[Object.assign({data:nodes()},box(),FN>=0||FE>=0?{center:mid()}:{})]});bar();send('topo:layout:'+k)};b.append(x)}
   document.getElementById('reset').style.opacity=G.moved&&G.moved[LAY]?1:.45}
 bar(); document.getElementById('reset').onclick=()=>send('topo:reset:'+LAY);
 // 끌기 — 놓으면 그 배치의 자리 전부를 알린다(앱이 계통마다 · 배치마다 기억한다). 거의 안 움직였으면 누른 것이다.

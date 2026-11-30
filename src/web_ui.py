@@ -220,8 +220,8 @@ def bar_model(app):
             if msg:
                 b["warn"], b["warn_tip"] = "계통이 쪼개집니다", msg
         if app.task != "PV·QV 곡선":
-            b["buttons"].append(dict(text="▶  이 조건으로 계산", act="bar_run", primary=True))
-        b["buttons"].append(dict(text="↩ 되돌리기", act="bar_undo", tip="아직 계산 안 한 것만 물립니다."))
+            b["buttons"].append(dict(text="이 조건으로 계산", icon="player-play", act="bar_run", primary=True))
+        b["buttons"].append(dict(text="되돌리기", icon="arrow-back-up", act="bar_undo", tip="아직 계산 안 한 것만 물립니다."))
     if app.applied:
         b["buttons"].append(dict(text="⟲ 원본으로", act="bar_home", tip="파일을 열었을 때의 계통으로 돌아갑니다."))
     return b
@@ -242,9 +242,9 @@ def _grid_model(app):
         arr = M.SC._values(app.base_case, key)
         if arr.size and arr.ndim == 2 and not np.all(np.isnan(arr)):
             tiles.append(dict(key=key, label=label, n=int(arr.shape[0]), on=key == app.grid_key))
-    ctl = [dict(type="button", text=f"⚙ AC 조정 {M.ADJ.count(app)}", act="grid_table", value=M.ADJ.KEY)]
+    ctl = [dict(type="button", text=f"AC 조정 {M.ADJ.count(app)}", icon="adjustments", act="grid_table", value=M.ADJ.KEY)]
     if app.has_load():
-        ctl.append(dict(type="button", text=f"⚙ 부하 ×{getattr(app, '_load_pending', 1.0):.2f}", act="grid_table", value=M.LOAD_KEY))
+        ctl.append(dict(type="button", text=f"부하 ×{getattr(app, '_load_pending', 1.0):.2f}", icon="home-bolt", act="grid_table", value=M.LOAD_KEY))
     ctl += [dict(type="text", label="", value=app.grid_find or "", placeholder="버스 번호로 찾기 — 예: 38 39 40 (비우면 전부)",
                  act="grid_find", w=280), dict(type="space"), dict(type="button", text="열 선택", act="grid_cols")]
     tb, left = getattr(app, "_grid_tb", None), getattr(app, "_grid_frozen", None)
@@ -636,9 +636,9 @@ def _grid_model_tiles(app):
         arr = M.SC._values(app.base_case, key)
         if arr.size and arr.ndim == 2 and not np.all(np.isnan(arr)):
             tiles.append(dict(key=key, label=label, n=int(arr.shape[0]), on=key == app.grid_key))
-    ctl = [dict(type="button", text=f"⚙ AC 조정 {M.ADJ.count(app)}", act="grid_table", value=M.ADJ.KEY, primary=app.grid_key == M.ADJ.KEY)]
+    ctl = [dict(type="button", text=f"AC 조정 {M.ADJ.count(app)}", icon="adjustments", act="grid_table", value=M.ADJ.KEY, primary=app.grid_key == M.ADJ.KEY)]
     if app.has_load():
-        ctl.append(dict(type="button", text=f"⚙ 부하 ×{getattr(app, '_load_pending', 1.0):.2f}", act="grid_table", value=M.LOAD_KEY,
+        ctl.append(dict(type="button", text=f"부하 ×{getattr(app, '_load_pending', 1.0):.2f}", icon="home-bolt", act="grid_table", value=M.LOAD_KEY,
                         primary=app.grid_key == M.LOAD_KEY))
     return dict(tiles=tiles, controls=ctl)
 

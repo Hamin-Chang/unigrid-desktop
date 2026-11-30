@@ -64,6 +64,9 @@ datas.append((str(REPO / "EULA.txt"), "."))
 datas.append((str(REPO / "src" / "web" / "echarts.min.js"), "web"))
 # 창 전체 웹 화면 (판 2.4 「웹 화면 하나로」) — `web_ui.UI`. 시연 사이트와 같은 파일이다.
 datas.append((str(REPO / "src" / "web" / "ui.html"), "web"))
+# 아이콘 (Tabler Icons 3.19.0 · MIT · 2026-11-30) — 그래프 · 카드 iframe 의 아이콘 묶음을 `web_overview.icon_sprite` 가 켤 때 이 폴더로 만든다.
+datas.append((str(REPO / "src" / "web" / "icons" / "*.svg"), "web/icons"))
+datas.append((str(REPO / "src" / "web" / "icons" / "LICENSE"), "web/icons"))
 
 # ── 뺄 것 ───────────────────────────────────────────────────────
 # 앱이 실제로 쓰는 Qt 는 QtCore·QtGui·QtWidgets·QtCharts + QtWebEngine(웹 화면 · 2026-11-28)이다.

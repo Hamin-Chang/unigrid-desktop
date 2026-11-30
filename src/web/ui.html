@@ -189,31 +189,32 @@ body.startmode .main{height:100vh;padding:0}
 }
 @media (prefers-reduced-motion: reduce){.sheet{animation:none}}
 </style></head><body>
+<!--icons--><svg id="sprite" xmlns="http://www.w3.org/2000/svg" style="display:none"><symbol id="i-adjustments" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/> <path d="M4 10a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" /> <path d="M6 4v4" /> <path d="M6 12v8" /> <path d="M10 16a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" /> <path d="M12 4v10" /> <path d="M12 18v2" /> <path d="M16 7a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" /> <path d="M18 4v1" /> <path d="M18 9v11" /></symbol><symbol id="i-alert-circle" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/> <path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0" /> <path d="M12 8v4" /> <path d="M12 16h.01" /></symbol><symbol id="i-arrow-back-up" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/> <path d="M9 14l-4 -4l4 -4" /> <path d="M5 10h11a4 4 0 1 1 0 8h-1" /></symbol><symbol id="i-arrow-left" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/> <path d="M5 12l14 0" /> <path d="M5 12l6 6" /> <path d="M5 12l6 -6" /></symbol><symbol id="i-arrows-exchange" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/> <path d="M7 10h14l-4 -4" /> <path d="M17 14h-14l4 4" /></symbol><symbol id="i-bolt-filled" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><path stroke="none" d="M0 0h24v24H0z" fill="none"/> <path d="M13 2l.018 .001l.016 .001l.083 .005l.011 .002h.011l.038 .009l.052 .008l.016 .006l.011 .001l.029 .011l.052 .014l.019 .009l.015 .004l.028 .014l.04 .017l.021 .012l.022 .01l.023 .015l.031 .017l.034 .024l.018 .011l.013 .012l.024 .017l.038 .034l.022 .017l.008 .01l.014 .012l.036 .041l.026 .027l.006 .009c.12 .147 .196 .322 .218 .513l.001 .012l.002 .041l.004 .064v6h5a1 1 0 0 1 .868 1.497l-.06 .091l-8 11c-.568 .783 -1.808 .38 -1.808 -.588v-6h-5a1 1 0 0 1 -.868 -1.497l.06 -.091l8 -11l.01 -.013l.018 -.024l.033 -.038l.018 -.022l.009 -.008l.013 -.014l.04 -.036l.028 -.026l.008 -.006a1 1 0 0 1 .402 -.199l.011 -.001l.027 -.005l.074 -.013l.011 -.001l.041 -.002z" /></g></symbol><symbol id="i-bolt" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/> <path d="M13 3l0 7l6 0l-8 11l0 -7l-6 0l8 -11" /></symbol><symbol id="i-building-factory-2" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/> <path d="M3 21h18" /> <path d="M5 21v-12l5 4v-4l5 4h4" /> <path d="M19 21v-8l-1.436 -9.574a.5 .5 0 0 0 -.495 -.426h-1.145a.5 .5 0 0 0 -.494 .418l-1.43 8.582" /> <path d="M9 17h1" /> <path d="M14 17h1" /></symbol><symbol id="i-chart-line" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/> <path d="M4 19l16 0" /> <path d="M4 15l4 -6l4 2l4 -5l4 4" /></symbol><symbol id="i-chevron-left" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/> <path d="M15 6l-6 6l6 6" /></symbol><symbol id="i-chevron-right" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/> <path d="M9 6l6 6l-6 6" /></symbol><symbol id="i-circle-check" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/> <path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" /> <path d="M9 12l2 2l4 -4" /></symbol><symbol id="i-clipboard-check" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/> <path d="M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2" /> <path d="M9 3m0 2a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v0a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z" /> <path d="M9 14l2 2l4 -4" /></symbol><symbol id="i-file-export" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/> <path d="M14 3v4a1 1 0 0 0 1 1h4" /> <path d="M11.5 21h-4.5a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v5m-5 6h7m-3 -3l3 3l-3 3" /></symbol><symbol id="i-file-spreadsheet" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/> <path d="M14 3v4a1 1 0 0 0 1 1h4" /> <path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z" /> <path d="M8 11h8v7h-8z" /> <path d="M8 15h8" /> <path d="M11 11v7" /></symbol><symbol id="i-file" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/> <path d="M14 3v4a1 1 0 0 0 1 1h4" /> <path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z" /></symbol><symbol id="i-folder-open" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/> <path d="M5 19l2.757 -7.351a1 1 0 0 1 .936 -.649h12.307a1 1 0 0 1 .986 1.164l-.996 5.211a2 2 0 0 1 -1.964 1.625h-14.026a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2h4l3 3h7a2 2 0 0 1 2 2v2" /></symbol><symbol id="i-gauge" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/> <path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" /> <path d="M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" /> <path d="M13.41 10.59l2.59 -2.59" /> <path d="M7 12a5 5 0 0 1 5 -5" /></symbol><symbol id="i-home-bolt" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/> <path d="M19 10l-7 -7l-9 9h2v7a2 2 0 0 0 2 2h7.5" /> <path d="M9 21v-6a2 2 0 0 1 2 -2h2c.661 0 1.248 .32 1.612 .815" /> <path d="M19 14l-2 4h4l-2 4" /></symbol><symbol id="i-info-circle" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/> <path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0" /> <path d="M12 9h.01" /> <path d="M11 12h1v4h1" /></symbol><symbol id="i-layout-dashboard" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/> <path d="M5 4h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1" /> <path d="M5 16h4a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-2a1 1 0 0 1 1 -1" /> <path d="M15 12h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1" /> <path d="M15 4h4a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-2a1 1 0 0 1 1 -1" /></symbol><symbol id="i-moon" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/> <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" /></symbol><symbol id="i-player-play" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/> <path d="M7 4v16l13 -8z" /></symbol><symbol id="i-ruler-off" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/> <path d="M8 4h11a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1h-4m-3.713 .299a1 1 0 0 0 -.287 .701v7a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-14c0 -.284 .118 -.54 .308 -.722" /> <path d="M4 8h2" /> <path d="M4 12h3" /> <path d="M4 16h2" /> <path d="M12 4v3" /> <path d="M16 4v2" /> <path d="M3 3l18 18" /></symbol><symbol id="i-stack-2" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/> <path d="M12 4l-8 4l8 4l8 -4l-8 -4" /> <path d="M4 12l8 4l8 -4" /> <path d="M4 16l8 4l8 -4" /></symbol><symbol id="i-sun" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/> <path d="M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0" /> <path d="M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7" /></symbol><symbol id="i-table" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/> <path d="M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14z" /> <path d="M3 10h18" /> <path d="M10 3v18" /></symbol><symbol id="i-temperature" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/> <path d="M10 13.5a4 4 0 1 0 4 0v-8.5a2 2 0 0 0 -4 0v8.5" /> <path d="M10 9l4 0" /></symbol><symbol id="i-x" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/> <path d="M18 6l-12 12" /> <path d="M6 6l12 12" /></symbol></svg><style>.ico{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.2em;flex:none}</style><!--/icons-->
 <aside class="side" aria-label="메뉴">
-  <div class="brand"><i><svg width="16" height="16" viewBox="0 0 16 16"><path d="M9.2 1 3 9.2h4.2L6.6 15 13 6.6H8.7z" fill="#15171c"/></svg></i>UNIGRID</div>
-  <button class="open" id="open">🗀&nbsp;&nbsp;계통 파일 열기</button>
+  <div class="brand"><i style="color:#15171c;font-size:16px"><svg class="ico" aria-hidden="true"><use href="#i-bolt-filled"/></svg></i>UNIGRID</div>
+  <button class="open" id="open"><svg class="ico" aria-hidden="true"><use href="#i-folder-open"/></svg>&nbsp; 계통 파일 열기</button>
   <div class="casecard"><small>현재 케이스</small><b id="f-case">–</b><span class="chipk" id="f-kind">–</span>
     <div class="facts"><div>AC 버스<b id="f-ac">–</b></div><div>DC 버스<b id="f-dc">–</b></div><div>baseMVA<b id="f-mva">–</b></div></div></div>
   <div class="sec">조류계산</div>
-  <button class="nav" data-go="overview" data-group="result"><i>⌁</i>결과</button>
+  <button class="nav" data-go="overview" data-group="result"><i><svg class="ico" aria-hidden="true"><use href="#i-layout-dashboard"/></svg></i>결과</button>
   <div class="mode" role="group" aria-label="결과 보기">
     <button data-go="overview" data-mode="snapshot">스냅샷</button><button data-go="dynamic" data-mode="dynamic">다이나믹</button><button data-go="compare" data-mode="compare">비교</button></div>
-  <button class="nav" data-go="check"><i>△</i>점검</button>
-  <button class="nav" data-go="data"><i>▦</i>계통 데이터</button>
+  <button class="nav" data-go="check"><i><svg class="ico" aria-hidden="true"><use href="#i-clipboard-check"/></svg></i>점검</button>
+  <button class="nav" data-go="data"><i><svg class="ico" aria-hidden="true"><use href="#i-table"/></svg></i>계통 데이터</button>
   <div class="sec">해석</div>
-  <button class="nav" data-go="scenario"><i>⧉</i>시나리오</button>
-  <button class="nav" data-go="curve"><i>▷</i>PV·QV 곡선</button>
-  <div class="filecard"><small>파일</small><div class="row"><button class="fbtn" id="export">⇪ 내보내기</button><button class="fbtn" id="xlsx">⊞ <span id="xlsx-t">엑셀 받기</span></button></div>
-    <div class="foot"><div class="theme" role="group" aria-label="화면 밝기"><button id="th-light" aria-label="밝은 화면">☀</button><button id="th-dark" aria-label="어두운 화면">☾</button></div>
-    <button class="info" id="about">ⓘ 정보</button></div></div>
+  <button class="nav" data-go="scenario"><i><svg class="ico" aria-hidden="true"><use href="#i-stack-2"/></svg></i>시나리오</button>
+  <button class="nav" data-go="curve"><i><svg class="ico" aria-hidden="true"><use href="#i-chart-line"/></svg></i>PV·QV 곡선</button>
+  <div class="filecard"><small>파일</small><div class="row"><button class="fbtn" id="export"><svg class="ico" aria-hidden="true"><use href="#i-file-export"/></svg> 내보내기</button><button class="fbtn" id="xlsx"><svg class="ico" aria-hidden="true"><use href="#i-file-spreadsheet"/></svg> <span id="xlsx-t">엑셀 받기</span></button></div>
+    <div class="foot"><div class="theme" role="group" aria-label="화면 밝기"><button id="th-light" aria-label="밝은 화면"><svg class="ico" aria-hidden="true"><use href="#i-sun"/></svg></button><button id="th-dark" aria-label="어두운 화면"><svg class="ico" aria-hidden="true"><use href="#i-moon"/></svg></button></div>
+    <button class="info" id="about"><svg class="ico" aria-hidden="true"><use href="#i-info-circle"/></svg> 정보</button></div></div>
 </aside>
 <div class="main">
   <div class="head">
-    <button class="back" id="back" aria-label="개요로 돌아가기" hidden>←</button>
+    <button class="back" id="back" aria-label="개요로 돌아가기" hidden><svg class="ico" aria-hidden="true"><use href="#i-arrow-left"/></svg></button>
     <div class="ttl"><small id="crumb">조류계산</small><h1 id="title">결과 개요</h1></div>
     <div class="grow"></div>
     <label class="pick" id="p-bus">버스 <select id="bus"></select></label>
-    <div class="pick" id="p-hour"><label for="hour">시간</label><button class="step" id="h-prev" aria-label="앞 시각">◀</button><select id="hour"></select><button class="step" id="h-next" aria-label="다음 시각">▶</button></div>
+    <div class="pick" id="p-hour"><label for="hour">시간</label><button class="step" id="h-prev" aria-label="앞 시각"><svg class="ico" aria-hidden="true"><use href="#i-chevron-left"/></svg></button><select id="hour"></select><button class="step" id="h-next" aria-label="다음 시각"><svg class="ico" aria-hidden="true"><use href="#i-chevron-right"/></svg></button></div>
     <label class="pick" id="p-method">해법 <select id="method"><option value="nr">Newton-Raphson</option><option value="gs">Gauss-Seidel</option></select></label>
   </div>
   <div id="cbar" hidden></div>
@@ -221,13 +222,14 @@ body.startmode .main{height:100vh;padding:0}
   <div class="status" id="status"></div>
 </div>
 <div class="modal" id="modal" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="mtitle">
-  <header><h2 id="mtitle"></h2><button class="linkbtn" id="mlink" hidden></button><button class="x" id="mclose" aria-label="닫기 (Esc)">✕</button></header>
+  <header><h2 id="mtitle"></h2><button class="linkbtn" id="mlink" hidden></button><button class="x" id="mclose" aria-label="닫기 (Esc)"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></header>
   <div class="body" id="mbody"></div></div></div>
 
 <script>
 // 이 파일 하나가 **앱 화면이자 시연 사이트**다 (판 2.4 · 2026-11-29).
 //   앱(HOST) — 주소 끝에 ?host : 값은 앱이 `__load()` 로 넣고, 누른 것은 `unigrid:host:…` 로 앱에 알린다.
 //   사이트    — 옆의 data.json · detail.json · screens.json · scen.json 을 읽는다(앱이 미리 계산한 값).
+const ico=n=>`<svg class="ico" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const HOST=new URLSearchParams(location.search).has('host'), hostSend=m=>console.log('unigrid:host:'+m);
 const WEB_OWNED=['overview','details','dynamic','dynamic-details','check'];   // 값이 이미 들어 있어 웹이 혼자 그리는 화면
 const SERVER=['compare','curve','scenario','data','adj','load','start'];     // 내용(P)을 앱이 만들어 넘기는 화면 — 사이트는 미리 만든 P 를 읽는다
@@ -300,7 +302,7 @@ function barView(){
   e.className='cbar'+(B.pending?' pend':'');
   e.innerHTML=`<span class="ctag">${esc(B.tag)}</span><span class="cwhat" title="${esc(B.what)}">${esc(B.what)}</span>${B.wait?`<span class="cwait ${B.calm?'calm':''}">${esc(B.wait)}</span>`:''}${
     B.warn?`<span class="cwarn" title="${esc(B.warn_tip||'')}">${esc(B.warn)}</span>`:''}<span style="flex:1"></span>${
-    B.buttons.map((b,i)=>`<button class="cbtn ${b.primary?'primary':''}" data-i="${i}" title="${esc(b.tip||'')}" style="min-width:0;padding:7px 14px">${esc(b.text)}</button>`).join('')}`;
+    B.buttons.map((b,i)=>`<button class="cbtn ${b.primary?'primary':''}" data-i="${i}" title="${esc(b.tip||'')}" style="min-width:0;padding:7px 14px">${b.icon?ico(b.icon)+' ':''}${esc(b.text)}</button>`).join('')}`;
   e.querySelectorAll('button').forEach(b=>b.onclick=()=>act(B.buttons[+b.dataset.i].act,''));
 }
 function status(){
@@ -501,7 +503,7 @@ function ctlEl(k){
     e.querySelectorAll('button').forEach(b=>b.onclick=()=>act(k.act,b.dataset.v));return e}
   if(k.type==='text'){const e=el(`<label class="fld">${esc(k.label||'')}<input type="text" value="${esc(k.value||'')}" placeholder="${esc(k.placeholder||'')}" title="${esc(k.tip||'')}" style="width:${k.w||200}px"></label>`);
     const i=e.querySelector('input'); i.onchange=()=>act(k.act,i.value.trim()); return e}
-  const e=el(`<div class="fld">${esc(k.label||'')}<button class="cbtn ${k.primary?'primary':''}" title="${esc(k.tip||'')}" ${k.disabled?'disabled':''}>${esc(k.text)}</button></div>`);
+  const e=el(`<div class="fld">${esc(k.label||'')}<button class="cbtn ${k.primary?'primary':''}" title="${esc(k.tip||'')}" ${k.disabled?'disabled':''}>${k.icon?ico(k.icon)+' ':''}${esc(k.text)}</button></div>`);
   const b=e.querySelector('button'); b.onclick=()=>act(k.act,k.value??'',b); return e;
 }
 function blockEl(b){
@@ -587,13 +589,13 @@ window.__hot=on=>{const d=document.querySelector('.drop');if(d){d.classList.togg
 function startView(){
   document.body.classList.add('startmode'); const S=(ST.page&&ST.page.start)||{recent:[],formats:[],engine:'warming'};
   const V=$('view'); V.innerHTML='';
-  const e=el(`<div class="start"><div class="sb"><i><svg width="24" height="24" viewBox="0 0 16 16"><path d="M9.2 1 3 9.2h4.2L6.6 15 13 6.6H8.7z" fill="#fff"/></svg></i><div><h1>UNIGRID</h1><div class="sub">AC/DC 통합 조류계산</div></div></div>
+  const e=el(`<div class="start"><div class="sb"><i style="color:#fff;font-size:22px"><svg class="ico" aria-hidden="true"><use href="#i-bolt-filled"/></svg></i><div><h1>UNIGRID</h1><div class="sub">AC/DC 통합 조류계산</div></div></div>
     <div class="drop"><h2>계통 파일을 여기로 끌어다 놓으세요</h2><div class="chips">${S.formats.map(f=>`<span class="chip">${esc(f)}</span>`).join('')}</div>
       <button class="open2" id="st-open">파일 고르기</button><div class="alt">계통 파일이 없으면 →<button id="st-conv">엑셀로 만들기</button></div></div>
-    ${S.recent.length?`<div class="recent"><small>최근에 연 파일</small><div class="card2">${S.recent.map((r,i)=>`<button data-i="${i}" title="${esc(r.path)}"><span>📄</span><span><b>${esc(r.name)}</b><br><em>${esc(r.counts)}</em></span>${r.kind?`<span class="kp">${esc(r.kind)}</span>`:''}<span>›</span></button>`).join('')}</div></div>`:''}
+    ${S.recent.length?`<div class="recent"><small>최근에 연 파일</small><div class="card2">${S.recent.map((r,i)=>`<button data-i="${i}" title="${esc(r.path)}"><span><svg class="ico" aria-hidden="true"><use href="#i-file"/></svg></span><span><b>${esc(r.name)}</b><br><em>${esc(r.counts)}</em></span>${r.kind?`<span class="kp">${esc(r.kind)}</span>`:''}<span><svg class="ico" aria-hidden="true"><use href="#i-chevron-right"/></svg></span></button>`).join('')}</div></div>`:''}
     <div class="sfoot"><span class="dot ${S.engine==='ready'?'ok':S.engine==='fail'?'fail':''}">●</span><span>${S.engine==='ready'?'계산 엔진 준비됨':S.engine==='fail'?'계산 엔진을 띄우지 못했습니다':'계산 엔진 준비 중...'}</span>
-      <span style="flex:1"></span><div class="theme" style="background:var(--soft)"><button id="st-l" aria-label="밝은 화면">☀</button><button id="st-d" aria-label="어두운 화면">☾</button></div>
-      <button class="info" id="st-about" style="color:var(--muted)">ⓘ 정보</button><span>UNIGRID Desktop ${esc(S.version||'')}</span></div></div>`);
+      <span style="flex:1"></span><div class="theme" style="background:var(--soft)"><button id="st-l" aria-label="밝은 화면"><svg class="ico" aria-hidden="true"><use href="#i-sun"/></svg></button><button id="st-d" aria-label="어두운 화면"><svg class="ico" aria-hidden="true"><use href="#i-moon"/></svg></button></div>
+      <button class="info" id="st-about" style="color:var(--muted)"><svg class="ico" aria-hidden="true"><use href="#i-info-circle"/></svg> 정보</button><span>UNIGRID Desktop ${esc(S.version||'')}</span></div></div>`);
   V.append(e); const dk=darkNow(); e.querySelector('#st-l').setAttribute('aria-pressed',!dk); e.querySelector('#st-d').setAttribute('aria-pressed',dk);
   e.querySelector('#st-open').onclick=()=>hostSend('open'); e.querySelector('#st-conv').onclick=()=>hostSend('excel'); e.querySelector('#st-about').onclick=()=>hostSend('about');
   e.querySelector('#st-l').onclick=()=>theme('light'); e.querySelector('#st-d').onclick=()=>theme('dark');
