@@ -77,6 +77,15 @@ def _bus(sol, t):
                 lo=[float(x) for x in vmin], hi=[float(x) for x in vmax], kind=kind)
 
 
+def _kpi_extra(sol):
+    """카드 오른쪽 작은 그림의 값 (2026-12-01) — 반복마다 불평형 · 발전기 대수 · 한계에 닿은 발전기 대수.
+    `gen_limit` 은 발전기마다 한 줄(5열 = 유효 · 9열 = 무효 한계에 닿음)이다. 옛 엔진이면 비어 0 대."""
+    mh = [float(x) for x in (getattr(sol, "mis_history", []) or []) if x is not None and float(x) > 0]
+    g = getattr(sol, "gen_limit", None)
+    g = g if g is not None and len(g) else []
+    return dict(mis_hist=mh[-30:], n_gen=len(g), n_gen_hit=sum(1 for r in g if int(r[5]) or int(r[9])))
+
+
 def data_snapshot(app):
     sol, t = app.sol, app.t
     s = OV.summary(sol, t)
@@ -85,7 +94,8 @@ def data_snapshot(app):
              n_v=s["n_v"], n_l=s["n_l"], n_near=s["n_near"], n_reach=s["n_reach"],
              n_gen_lim=s["n_gen_lim"], n_ic_lim=s["n_ic_lim"], n_ic=s["n_ic"],
              top=s["top"], vmin_all=s["vmin"], vmax_all=s["vmax"],
-             work=[list(r[:7]) for r in s["work"]], bus=_bus(sol, t), loads=_loads(sol, t))
+             work=[list(r[:7]) for r in s["work"]], bus=_bus(sol, t), loads=_loads(sol, t),
+             near_pu=OV.NEAR_PU, near_load=OV.NEAR_LOAD, **_kpi_extra(sol))
     d.update(_topo(sol))
     return d
 
@@ -375,10 +385,21 @@ body{font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
 .card.click{cursor:pointer}
 .card.click:hover{transform:translateY(-3px);box-shadow:0 14px 34px rgba(16,24,40,.10)}
 @keyframes rise{to{opacity:1;transform:none}}
-.kpi .t{font-size:16px;font-weight:600;color:var(--text);opacity:.82;display:flex;justify-content:space-between;align-items:center}
-.kpi .ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-weight:800;background:var(--soft);font-size:17px}
-.kpi .v{font-size:38px;font-weight:750;margin-top:6px;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
-.kpi .n{font-size:15px;color:var(--muted);margin-top:3px}
+.kpi{padding:16px 20px}
+.kpi .t{font-size:16px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:10px}
+.kpi .ic{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;flex:none;background:var(--soft)}
+.kpi .row{display:flex;align-items:center;gap:16px;margin-top:10px}
+.kpi .v{font-size:38px;font-weight:750;line-height:1;flex:none;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+.kpi .m{flex:1;min-width:0}
+.kpi .n{font-size:15px;color:var(--muted);margin-top:8px}
+.m .lab{display:flex;justify-content:space-between;gap:6px;font-size:12.5px;font-weight:600;margin-bottom:5px;white-space:nowrap}
+.m .trk{position:relative;height:10px;border-radius:5px;background:var(--soft)}
+.m .trk>i{display:block;height:100%;border-radius:5px}
+.m .trk>b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--text)}
+.m .strip{position:relative;height:18px;border-radius:6px;background:var(--soft)}
+.m .strip>i{position:absolute;top:4px;width:4px;height:10px;border-radius:2px;margin-left:-2px}
+.m .seg{display:flex;gap:3px}.m .seg>i{flex:1;height:12px;border-radius:3px;background:var(--soft)}
+.m .spark{display:flex;align-items:flex-end;gap:3px;height:26px}.m .spark>i{flex:1;max-width:14px;border-radius:2px 2px 0 0}
 .kpi.warn .ic{background:var(--warnbg);color:var(--ambt)} .kpi.ok .ic{background:var(--okbg);color:#1f8a4c}
 .kpi.warn .v{color:var(--ambt)}
 h3{font-size:18px;font-weight:700;display:flex;align-items:center;gap:8px}
@@ -411,13 +432,13 @@ tr:hover td{background:var(--soft)}
 .dark{background:#15171c;border-color:#15171c;color:#f2f2f4}
 .dark .sub{color:rgba(255,255,255,.72)}
 .chart{width:100%;height:calc(100% - 46px);min-height:220px}
-.legend{display:flex;gap:12px;font-size:14px;color:inherit;opacity:.8}
+.legend{display:flex;gap:12px;font-size:14px;color:inherit}
 .legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:middle}
 </style></head><body><div class="wrap" id="w"></div>
 """
 
 COMMON_JS = r"""
-const C=D.c, DK=D.dark;
+const C=Object.assign({},D.c,{muted:D.c.text}), DK=D.dark;   // 회색 글 없음(2026-12-01 사용자 「연한 글씨 AI 티」) — 위계는 크기 · 굵기로
 const css={bg:C.bg,surface:C.surface,border:C.border,text:C.text,muted:C.muted,accent:C.accent,onacc:C.on_accent,
   soft:C.accent_soft,hair:C.hair||C.border,amb:D.amb,ambt:DK?'#f5b73b':D.amb_text,
   warnbg:DK?'rgba(245,163,0,.16)':'#fff3d6',okbg:DK?'rgba(31,138,76,.18)':'#e3f6ea'};
@@ -438,11 +459,11 @@ function focusOn(t){send('focus:'+t)}
 function clickColumn(ch,si,n,f){ch.getZr().on('click',e=>{if(!ch.containPixel('grid',[e.offsetX,e.offsetY]))return;
   const q=ch.convertFromPixel({seriesIndex:si},[e.offsetX,e.offsetY]),i=q?Math.round(q[0]):-1;if(i>=0&&i<n)focusOn(f(i))})}
 
-// 숫자 카드 넷 — [키, 제목, 숫자, 단위, 설명, 경고, 기호, 좋음]
+// 숫자 카드 넷 — [키, 제목, 숫자, 단위, 설명, 경고, 기호, 좋음, 작은 그림(html · 없으면 빈 글)]
 function kpis(K){const kr=el('<div class="kpis"></div>');W.append(kr);
-  for(const [key,t,v,u,n,warn,ic,ok] of K){
-    const c=el(`<div class="card kpi ${warn?'warn':ok?'ok':''}"><div class="t">${t}<span class="ic">${ico(ic)}</span></div>
-      <div class="v"><span class="num" data-v="${v??''}">${v==null?'—':0}</span> <small style="font-size:15px">${v==null?'':u}</small></div>
+  for(const [key,t,v,u,n,warn,ic,ok,m] of K){
+    const c=el(`<div class="card kpi ${warn?'warn':ok?'ok':''}"><div class="t"><span class="ic">${ico(ic)}</span>${t}</div>
+      <div class="row"><div class="v"><span class="num" data-v="${v??''}">${v==null?'—':0}</span> <small style="font-size:15px">${v==null?'':u}</small></div>${m?`<div class="m">${m}</div>`:''}</div>
       <div class="n">${n}</div></div>`);
     c.style.animationDelay=(delay+=60)+'ms';if(key){c.classList.add('click');c.onclick=()=>go(key,c)}kr.append(c)}
   document.querySelectorAll('.num').forEach(s=>{if(s.dataset.v==='')return;const end=+s.dataset.v,t0=performance.now();
@@ -525,7 +546,7 @@ def icon_sprite() -> str:
 
 # 그래프 · 카드 iframe 은 따로 된 문서라 묶음을 자기 안에 넣는다
 COMMON_JS = ("if(!document.getElementById('sprite'))document.body.insertAdjacentHTML('beforeend',"
-             + json.dumps(icon_sprite() + "<style>" + ICON_CSS + ".kpi .ic .ico{width:24px;height:24px}"
+             + json.dumps(icon_sprite() + "<style>" + ICON_CSS + ".kpi .ic .ico{width:21px;height:21px}"
                           ".empty b .ico{width:34px;height:34px}</style>", ensure_ascii=False) + ");\n"
              + "const ico=n=>`<svg class=\"ico\" aria-hidden=\"true\"><use href=\"#i-${n}\"/></svg>`;\n" + COMMON_JS)
 
@@ -533,11 +554,30 @@ COMMON_JS = ("if(!document.getElementById('sprite'))document.body.insertAdjacent
 SNAP_JS = r"""
 W.classList.add('snap');
 const ndev=D.n_gen_lim+D.n_ic_lim, nviol=D.n_v+D.n_l;
+// 카드 오른쪽 작은 그림 (2026-12-01 사용자 「빈 공간」 → 후보 B) — 모두 계산 결과 값
+const lab=(a,b,c)=>`<div class="lab"><span>${a}</span><span>${b}</span><span>${c}</span></div>`;
+const OKC=DK?'#3fb46f':'#1f8a4c';
+function mConv(){const h=D.mis_hist||[];if(h.length<2)return'';             // 반복마다 불평형 (로그 높이)
+  const L=h.map(x=>Math.log10(x)),hi=Math.max(...L),lo=Math.min(...L),r=hi-lo||1;
+  return lab('시작','불평형',`반복 ${h.length-1}`)+`<div class="spark">${L.map((x,i)=>`<i style="height:${18+82*(x-lo)/r}%;background:${i==h.length-1?(D.conv?OKC:css.amb):'var(--muted)'};opacity:${i==h.length-1?1:.35}"></i>`).join('')}</div>`}
+function mVolt(){const B=D.bus;if(!B||!B.vm.length)return'';                // 버스마다 점 — 자기 한계 안 어디쯤인가
+  const bin={};B.vm.forEach((v,i)=>{const lo=B.lo[i],hi=B.hi[i],w=hi-lo||1,p=Math.max(-.04,Math.min(1.04,(v-lo)/w)),k=Math.round(p*200);
+    const lv=(v<lo||v>hi)?2:Math.min(hi-v,v-lo)<D.near_pu?1:0;bin[k]=Math.max(bin[k]??0,lv)});
+  const C3=['var(--muted)',css.amb,css.ambt];
+  return lab('하한',`버스 ${B.vm.length}`,'상한')+`<div class="strip">${Object.entries(bin).map(([k,lv])=>`<i style="left:${4+k/200*92}%;background:${C3[lv]};opacity:${lv?1:.45}"></i>`).join('')}</div>`}
+function mLoad(){if(!D.top)return'';const x=D.top[0],mx=Math.max(100,x);       // 가장 무거운 선로 부하율
+  const c=x>100?css.ambt:x>=D.near_load?css.amb:OKC;
+  return lab('0 %',`선로 ${D.top[1]}`,`${mx.toFixed(0)} %`)+`<div class="trk"><i style="width:${Math.max(2,x/mx*100)}%;background:${c}"></i>${x>100?`<b style="left:${100/mx*100}%"></b>`:''}</div>`}
+function mDev(){const ng=D.n_gen,ni=D.n_ic,N=ng+ni;if(!N)return'';           // 설비마다 칸 — 한계에 닿으면 칠함
+  const hit=D.n_gen_hit+D.n_ic_lim,t=ni?`발전기 ${D.n_gen_hit}/${ng} · 변환기 ${D.n_ic_lim}/${ni}`:`발전기 ${D.n_gen_hit}/${ng} 대`;
+  if(N>24)return lab('',t,'')+`<div class="trk"><i style="width:${Math.max(hit?2:0,hit/N*100)}%;background:${css.amb}"></i></div>`;
+  const on=[...Array(ng)].map((_,i)=>i<D.n_gen_hit).concat([...Array(ni)].map((_,i)=>i<D.n_ic_lim));
+  return lab('',t,'')+`<div class="seg">${on.map(o=>`<i style="${o?'background:'+css.amb:''}"></i>`).join('')}</div>`}
 kpis([
- ['conv','① 수렴',D.iters,D.iters?'회':'—',D.mis!=null?`불평형 ${D.mis.toExponential(1)}`:'반복 기록 없음',!D.conv,D.conv?'circle-check':'alert-circle',D.conv],
- ['kvolt','② 버스 전압',D.n_v,'곳',`넘음 · 근접 ${D.n_near}`,D.n_v>0,'bolt',D.n_v==0&&D.n_near==0],
- ['kload','③ 열 용량',D.top?D.n_l:null,D.top?'곳':'—',D.top?`넘음 · 최대 ${D.top[0].toFixed(0)} %`:'선로 정격이 안 적힘',D.n_l>0,'temperature',!!D.top&&D.n_l==0],
- ['kdev','④ 설비 한계',ndev,'대',D.n_ic?`발전기 ${D.n_gen_lim} · 변환기 ${D.n_ic_lim}/${D.n_ic}`:`발전기 ${D.n_gen_lim}`,ndev>0,'gauge',ndev==0]]);
+ ['conv','① 수렴',D.iters,D.iters?'회':'—',D.mis!=null?`불평형 ${D.mis.toExponential(1)}`:'반복 기록 없음',!D.conv,D.conv?'circle-check':'alert-circle',D.conv,mConv()],
+ ['kvolt','② 버스 전압',D.n_v,'곳',`넘음 · 근접 ${D.n_near}`,D.n_v>0,'bolt',D.n_v==0&&D.n_near==0,mVolt()],
+ ['kload','③ 열 용량',D.top?D.n_l:null,D.top?'곳':'—',D.top?`넘음 · 최대 ${D.top[0].toFixed(0)} %`:'선로 정격이 안 적힘',D.n_l>0,'temperature',!!D.top&&D.n_l==0,mLoad()],
+ ['kdev','④ 설비 한계',ndev,'대',D.n_gen+D.n_ic?'한계에 닿은 발전기 · 변환기':D.n_ic?`발전기 ${D.n_gen_lim} · 변환기 ${D.n_ic_lim}/${D.n_ic}`:`발전기 ${D.n_gen_lim}`,ndev>0,'gauge',ndev==0,mDev()]]);
 
 const tc=add(el(`<div class="card"><div class="head"><h3>살펴볼 곳</h3>
   <span class="sub">넘음 ${nviol} · 한계 도달 ${D.n_reach} · 근접 ${D.n_near} — 줄을 누르면 전부</span></div></div>`),'viol');

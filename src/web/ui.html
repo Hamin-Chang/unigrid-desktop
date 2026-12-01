@@ -52,10 +52,10 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .main{display:flex;flex-direction:column;min-width:0;height:100vh;padding:12px 16px 0 16px}
 .head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-height:54px;padding:2px 4px 10px}
 .back{width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--text);font-size:17px}
-.ttl small{display:block;font-size:12.5px;color:var(--muted)}
+.ttl small{display:block;font-size:12.5px;color:var(--text)}
 .ttl h1{margin:0;font-size:24px;letter-spacing:-.5px;line-height:1.15}
 .grow{flex:1}
-.pick{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px 8px 6px 14px;font-size:13.5px;color:var(--muted)}
+.pick{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px 8px 6px 14px;font-size:13.5px;color:var(--text)}
 .pick select{font:600 14px var(--font);color:var(--text);background:transparent;border:0;padding:4px 2px;max-width:42vw}
 .step{border:0;background:var(--soft);color:var(--text);width:30px;height:30px;border-radius:9px;font-size:15px}
 .view{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
@@ -72,42 +72,42 @@ iframe{border:0;display:block;width:100%;background:var(--bg)}
 .graphs iframe{flex:1;min-width:0;height:100%;background:var(--surface)}
 .tbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 12px}
 .tbar input{font:14px var(--font);border:1px solid var(--line);background:var(--soft);color:var(--text);border-radius:10px;padding:8px 12px;width:220px;max-width:100%}
-.count{font-size:13.5px;color:var(--muted)}
+.count{font-size:13.5px;color:var(--text)}
 .legend{font-size:13.5px;font-weight:600;padding:6px 14px;background:var(--soft)}
 .legend i{display:inline-block;width:9px;height:9px;background:var(--bad);margin-right:8px}
 .scroll{overflow:auto;flex:1;min-height:0}
 .tablepanel{flex:1;min-height:260px;display:flex;flex-direction:column}
 table{border-collapse:collapse;font-size:14.5px;font-variant-numeric:tabular-nums;width:100%}
-th{color:var(--muted);font-weight:600;font-size:13.5px;text-align:right;padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap;position:sticky;top:0;background:var(--surface)}
+th{color:var(--text);font-weight:600;font-size:13.5px;text-align:right;padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap;position:sticky;top:0;background:var(--surface)}
 td{padding:7px 12px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:right}
 th:first-child,td:first-child{text-align:left}
 tbody tr:hover td{background:var(--soft)}
 tr.bad td{background:var(--badbg);color:var(--bad)}
 td.bad{color:var(--ambt);font-weight:700}
-.note{color:var(--muted);font-size:14.5px;padding:10px 14px;margin:0}
-.status{display:flex;flex-wrap:wrap;gap:6px 26px;align-items:center;padding:10px 6px 12px;font-size:13.5px;color:var(--muted)}
+.note{color:var(--text);font-size:14.5px;padding:10px 14px;margin:0}
+.status{display:flex;flex-wrap:wrap;gap:6px 26px;align-items:center;padding:10px 6px 12px;font-size:13.5px;color:var(--text)}
 .status b{display:block;color:var(--text);font-size:15px}
 .status .dot{color:var(--bad);font-weight:800;font-size:15px;display:flex;align-items:center;gap:8px}
 .status .dot.ok{color:var(--ok)}
 .status .demo{margin-left:auto;max-width:44ch;text-align:right;line-height:1.4}
 .ctl{display:flex;flex-wrap:wrap;gap:12px 22px;align-items:flex-end;padding:12px 18px 14px;overflow:visible}
-.fld{display:flex;flex-direction:column;gap:5px;font-size:13.5px;font-weight:700;color:var(--muted)}
+.fld{display:flex;flex-direction:column;gap:5px;font-size:13.5px;font-weight:700;color:var(--text)}
 .fld input{font:14px var(--font);font-weight:400;border:1px solid var(--line);background:var(--soft);color:var(--text);border-radius:10px;padding:9px 12px}
 .cbtn{border:1px solid var(--line);background:var(--soft);color:var(--text);border-radius:10px;padding:9px 16px;font-size:15px;font-weight:600;min-width:120px}
 .cbtn.primary{background:var(--text);color:var(--surface);border-color:var(--text);font-weight:700}
 .cbtn:disabled{opacity:.45;cursor:default}
-.cnote{flex:1;min-width:200px;font-size:14px;color:var(--muted);font-weight:400;align-self:flex-end;line-height:1.5}
+.cnote{flex:1;min-width:200px;font-size:14px;color:var(--text);font-weight:400;align-self:flex-end;line-height:1.5}
 .stats{display:flex;flex-wrap:wrap;gap:10px 44px;align-items:center;padding:14px 22px}
-.stat small{display:block;font-size:13.5px;color:var(--muted)} .stat b{font-size:26px;letter-spacing:-.4px}
+.stat small{display:block;font-size:13.5px;color:var(--text)} .stat b{font-size:26px;letter-spacing:-.4px}
 .stat .pbar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:4px}.stat .pbar i{display:block;height:100%;background:var(--ok)}
-.stat em{font-style:normal;font-size:12.5px;color:var(--muted)}
+.stat em{font-style:normal;font-size:12.5px;color:var(--text)}
 .warnbox{margin-left:auto;background:rgba(209,52,47,.10);color:var(--bad);font-size:13.5px;font-weight:600;border-radius:10px;padding:8px 12px;white-space:pre-line}
 .pblocks{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:10px;padding-bottom:4px}
 .pchart{flex:1 0 300px;min-height:300px}.pchart iframe{height:100%;background:var(--surface)}
 .ptable{flex:0 1 auto;max-height:260px;display:flex;flex-direction:column}
 .pempty{flex:1;display:grid;place-items:center;text-align:center;padding:40px 20px;min-height:260px}
-.pempty h3{margin:0 0 8px;font-size:19px}.pempty p{margin:3px 0;color:var(--muted);font-size:15px;white-space:pre-line}
-.pempty ol{list-style:none;padding:0;margin:14px 0 18px;font-size:15px}.pempty ol li{margin:6px 0}.pempty ol b{color:var(--muted);margin-right:12px}
+.pempty h3{margin:0 0 8px;font-size:19px}.pempty p{margin:3px 0;color:var(--text);font-size:15px;white-space:pre-line}
+.pempty ol{list-style:none;padding:0;margin:14px 0 18px;font-size:15px}.pempty ol li{margin:6px 0}.pempty ol b{color:var(--text);margin-right:12px}
 .spin{width:54px;height:54px;border-radius:50%;border:5px solid var(--line);border-top-color:var(--text);margin:0 auto 18px;animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .sc-name{cursor:pointer;font-weight:500}.sc-name.here{font-weight:700;cursor:default}
@@ -116,13 +116,13 @@ td.bad{color:var(--ambt);font-weight:700}
 .cbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:8px 12px 8px 16px;margin-bottom:10px;font-size:14.5px}
 .cbar.pend{border-color:var(--bad)}
 .ctag{font-weight:800}.cbar.pend .ctag{color:var(--bad)}.cwhat{max-width:44ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cwait{font-size:13.5px;color:var(--bad)}.cwait.calm{color:var(--muted)}.cwarn{font-size:13.5px;font-weight:700;color:var(--bad);background:rgba(209,52,47,.10);border-radius:8px;padding:2px 8px}
+.cwait{font-size:13.5px;color:var(--bad)}.cwait.calm{color:var(--text)}.cwarn{font-size:13.5px;font-weight:700;color:var(--bad);background:rgba(209,52,47,.10);border-radius:8px;padding:2px 8px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
 .tile{text-align:left;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:16px;padding:12px 16px}
-.tile small{display:block;font-size:13.5px;font-weight:700;color:var(--muted)}.tile b{font-size:22px}
+.tile small{display:block;font-size:13.5px;font-weight:700;color:var(--text)}.tile b{font-size:22px}
 .tile[aria-pressed="true"]{background:var(--text);color:var(--surface);border-color:var(--text)}.tile[aria-pressed="true"] small{color:inherit;opacity:.75}
 table.grid td.ed{cursor:text;color:var(--text)}table.grid td.ed:focus{outline:2px solid var(--amb);outline-offset:-2px;background:var(--surface)}
-table.grid td.mu{color:var(--muted)}table.grid td.wa{color:var(--bad);font-weight:600}
+table.grid td.mu{color:var(--text)}table.grid td.wa{color:var(--bad);font-weight:600}
 table.grid td.st,table.grid th.st{position:sticky;background:var(--surface);z-index:1}table.grid th.st{z-index:2}
 .sw{border:0;border-radius:8px;padding:5px 12px;font-size:14px;font-weight:700;background:var(--soft);color:var(--muted)}
 .sw.on{background:var(--text);color:var(--surface)}
@@ -151,19 +151,19 @@ body.startmode{display:block}body.startmode .side,body.startmode .head,body.star
 body.startmode .main{height:100vh;padding:0}
 .start{min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:56px 24px 0;gap:22px}
 .start .sb{display:flex;align-items:center;gap:14px}.start .sb i{width:46px;height:46px;border-radius:13px;background:var(--ink);display:grid;place-items:center}
-.start h1{margin:0;font-size:30px;letter-spacing:.04em}.start .sub{color:var(--muted);font-size:15px}
+.start h1{margin:0;font-size:30px;letter-spacing:.04em}.start .sub{color:var(--text);font-size:15px}
 .drop{width:min(720px,100%);background:var(--ink);color:#fff;border-radius:22px;padding:34px 28px;text-align:center;border:2px dashed transparent;transition:border-color .15s,transform .15s}
 .drop.hot{border-color:var(--amb);transform:scale(1.01)}
 .drop h2{margin:0 0 10px;font-size:19px}.drop .chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:18px}
 .drop .chip{background:#2c303a;border-radius:8px;padding:4px 10px;font-size:13.5px;color:#c9ced6}
 .drop .open2{background:#fff;color:#15171c;border:0;border-radius:11px;padding:11px 22px;font-weight:700;font-size:15px}
 .drop .alt{margin-top:14px;font-size:14.5px;color:#99a1b0}.drop .alt button{background:transparent;border:1px solid #3a3f4b;color:#fff;border-radius:9px;padding:6px 12px;font-weight:600;margin-left:8px}
-.recent{width:min(720px,100%)}.recent small{color:var(--muted);font-size:13.5px;font-weight:700}
+.recent{width:min(720px,100%)}.recent small{color:var(--text);font-size:13.5px;font-weight:700}
 .recent .card2{background:var(--surface);border:1px solid var(--line);border-radius:16px;margin-top:8px;overflow:hidden}
 .recent button{display:flex;width:100%;align-items:center;gap:12px;border:0;background:transparent;color:var(--text);padding:12px 16px;text-align:left;border-top:1px solid var(--line)}
 .recent button:first-child{border-top:0}.recent button:hover{background:var(--soft)}
-.recent b{font-size:15px}.recent em{font-style:normal;font-size:13.5px;color:var(--muted)}.recent .kp{margin-left:auto;font-size:13px;font-weight:700;background:var(--soft);border-radius:8px;padding:3px 9px}
-.sfoot{margin-top:auto;width:100%;display:flex;align-items:center;gap:16px;padding:12px 22px;border-top:1px solid var(--line);font-size:14.5px;color:var(--muted)}
+.recent b{font-size:15px}.recent em{font-style:normal;font-size:13.5px;color:var(--text)}.recent .kp{margin-left:auto;font-size:13px;font-weight:700;background:var(--soft);border-radius:8px;padding:3px 9px}
+.sfoot{margin-top:auto;width:100%;display:flex;align-items:center;gap:16px;padding:12px 22px;border-top:1px solid var(--line);font-size:14.5px;color:var(--text)}
 .sfoot .dot.ok{color:var(--ok)}.sfoot .dot.fail{color:var(--bad)}
 /* ── 뜨는 창 (앱에서 카드를 누르면 커지는 것) */
 .modal{position:fixed;inset:0;background:rgba(10,12,16,.45);display:grid;place-items:center;z-index:20;padding:20px}
@@ -175,11 +175,11 @@ body.startmode .main{height:100vh;padding:0}
 .linkbtn{border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:9px;padding:7px 12px;font-size:14px;font-weight:700}
 .x{border:0;background:rgba(127,127,127,.16);color:var(--text);width:36px;height:36px;border-radius:9px;font-size:16px;font-weight:800}
 .body{overflow:auto;padding:4px 22px 20px;min-width:0}
-.body p{color:var(--muted);font-size:14.5px;line-height:1.65;margin:4px 0 12px}
+.body p{color:var(--text);font-size:14.5px;line-height:1.65;margin:4px 0 12px}
 .body iframe{height:min(62vh,560px);border-radius:12px;background:var(--surface)}
 .act{display:flex;flex-direction:column;gap:10px;margin-top:6px}
 .act button{text-align:left;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:12px;padding:13px 16px;font-size:15px;font-weight:700}
-.act button small{display:block;font-weight:500;color:var(--muted);margin-top:3px;font-size:13.5px}
+.act button small{display:block;font-weight:500;color:var(--text);margin-top:3px;font-size:13.5px}
 .act button:hover{background:var(--soft)}
 .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#15171c;color:#fff;border-radius:11px;padding:10px 16px;font-size:14.5px;z-index:30;box-shadow:0 8px 24px rgba(0,0,0,.3)}
 /* ── 좁은 화면: 사이드바가 위로 */
@@ -353,7 +353,7 @@ function detailsView(V,dyn){
     <input id="find" type="search" placeholder="버스 번호로 찾기 — 예: 106 107" value="${esc(ST.find)}" aria-label="버스 번호로 찾기"><span class="count">${rows.length}줄</span><button class="cbtn" id="colpick" style="min-width:0;padding:8px 14px">열 선택</button></div>
     ${nbad?`<div class="legend"><i></i>빨강 = ${ST.rtab==='선로 조류'?'부하율이 100 % 를 넘은 선로':'전압이 한계를 벗어난 버스'} ${nbad}곳</div>`:''}
     <div class="scroll"><table><thead><tr>${keep.map(i=>`<th>${esc(H[i])}</th>`).join('')}</tr></thead><tbody>${
-      rows.map(r=>`<tr class="${isBad(r)?'bad':''}"${tgt(r)?` data-t="${esc(tgt(r))}" title="누르면 계통도에서 위치" style="cursor:pointer"`:''}>${keep.map(i=>`<td>${r[i]==null?'—':r[i]}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${keep.length}" style="text-align:left;color:var(--muted)">찾는 번호의 줄이 없습니다</td></tr>`}</tbody></table></div></div>`);
+      rows.map(r=>`<tr class="${isBad(r)?'bad':''}"${tgt(r)?` data-t="${esc(tgt(r))}" title="누르면 계통도에서 위치" style="cursor:pointer"`:''}>${keep.map(i=>`<td>${r[i]==null?'—':r[i]}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${keep.length}" style="text-align:left;color:var(--text)">찾는 번호의 줄이 없습니다</td></tr>`}</tbody></table></div></div>`);
   p.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{ST.rtab=b.dataset.n;ST.find='';render()});
   p.querySelector('#find').onchange=e=>{ST.find=e.target.value.trim();render()};
   p.querySelector('#colpick').onclick=colSheet;
