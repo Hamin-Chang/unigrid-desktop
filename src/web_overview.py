@@ -363,55 +363,55 @@ HEAD = r"""<!doctype html><html><head><meta charset="utf-8">
 :root{--r:18px}
 *{box-sizing:border-box;margin:0}
 html,body{height:100%}
-body{font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:var(--bg);color:var(--text);overflow-x:hidden}
+body{font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:var(--bg);color:var(--text);overflow-x:hidden;line-height:1.45;-webkit-font-smoothing:antialiased}
 .wrap{display:grid;grid-template-columns:61fr 39fr;gap:18px;min-height:100vh;padding:2px 2px 4px}
 .wrap.snap,.wrap.dyn{grid-template-rows:auto auto minmax(280px,1fr)}
 .wrap.half{grid-template-columns:1fr 1fr;align-content:start}
 .wrap.detail{display:block;min-height:0;padding:0}
 .kpis{grid-column:1/3;display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px 20px;
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:18px 22px;
       transition:transform .18s ease,box-shadow .18s ease;opacity:0;transform:translateY(10px);
       animation:rise .5s cubic-bezier(.2,.8,.2,1) forwards;min-width:0}
 .card.click{cursor:pointer}
 .card.click:hover{transform:translateY(-3px);box-shadow:0 14px 34px rgba(16,24,40,.10)}
 @keyframes rise{to{opacity:1;transform:none}}
-.kpi .t{font-size:13px;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
-.kpi .ic{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;font-weight:800;background:var(--soft);font-size:17px}
-.kpi .v{font-size:30px;font-weight:750;margin-top:6px;letter-spacing:-.5px}
-.kpi .n{font-size:12.5px;color:var(--muted);margin-top:2px}
+.kpi .t{font-size:16px;font-weight:600;color:var(--text);opacity:.82;display:flex;justify-content:space-between;align-items:center}
+.kpi .ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-weight:800;background:var(--soft);font-size:17px}
+.kpi .v{font-size:38px;font-weight:750;margin-top:6px;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+.kpi .n{font-size:15px;color:var(--muted);margin-top:3px}
 .kpi.warn .ic{background:var(--warnbg);color:var(--ambt)} .kpi.ok .ic{background:var(--okbg);color:#1f8a4c}
 .kpi.warn .v{color:var(--ambt)}
-h3{font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px}
-.cnt{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--muted)}
+h3{font-size:18px;font-weight:700;display:flex;align-items:center;gap:8px}
+.cnt{font-size:13.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--muted)}
 .cnt.warn{background:var(--warnbg);color:var(--ambt)}
-.sub{font-size:13px;color:var(--muted)}
-.head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;gap:12px}
-table{width:100%;border-collapse:collapse;font-size:13px}
-th{color:var(--muted);font-weight:600;text-align:left;padding:6px 8px;border-bottom:1px solid var(--border);white-space:nowrap}
-td{padding:7px 8px;border-bottom:1px solid var(--hair);opacity:0;animation:rise .4s ease forwards}
+.sub{font-size:14.5px;color:var(--muted)}
+.head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px;gap:12px}
+table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+th{color:var(--muted);font-size:14px;font-weight:600;text-align:left;padding:7px 10px;border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:8px 10px;border-bottom:1px solid var(--hair);opacity:0;animation:rise .4s ease forwards}
 tr:hover td{background:var(--soft)}
-.tag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700}
+.tag{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13.5px;font-weight:700}
 .tag.넘음{background:var(--warnbg);color:var(--ambt)} .tag.도달{background:#ffe3e3;color:#c0392b}
 .tag.근접{background:#fff9db;color:#9a7b00}
 .bar{height:6px;border-radius:3px;background:var(--hair);overflow:hidden;width:90px}
 .bar i{display:block;height:100%;background:var(--amb);width:0;transition:width .8s cubic-bezier(.2,.8,.2,1)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.chip{font-size:12px;padding:3px 9px;border-radius:8px;background:var(--soft);color:var(--text);opacity:0;animation:rise .35s ease forwards}
-.empty{display:grid;place-items:center;text-align:center;padding:22px 10px;color:var(--muted);font-size:13px}
+.chip{font-size:14px;padding:4px 10px;border-radius:8px;background:var(--soft);color:var(--text);opacity:0;animation:rise .35s ease forwards}
+.empty{display:grid;place-items:center;text-align:center;padding:22px 10px;color:var(--muted);font-size:15px}
 .empty b{display:block;font-size:26px;color:#1f8a4c;margin-bottom:6px}
-.empty .ti{font-size:14px;font-weight:700;color:var(--text);margin-bottom:2px}
+.empty .ti{font-size:16px;font-weight:700;color:var(--text);margin-bottom:2px}
 .sum{position:relative;overflow:hidden}
-.sum .big{font-size:20px;font-weight:750;margin-top:12px}
-.sum .lab{font-size:13px;color:var(--muted)}
+.sum .big{font-size:24px;font-weight:750;margin-top:12px}
+.sum .lab{font-size:14.5px;color:var(--muted)}
 #topo{position:absolute;right:-30px;bottom:-30px;width:62%;height:85%;opacity:.9}
 .btn{position:relative;z-index:2;margin-top:14px;display:inline-block;background:var(--accent);color:var(--onacc);
-     border-radius:9px;padding:7px 14px;font-weight:600;font-size:13px;cursor:pointer}
+     border-radius:9px;padding:8px 15px;font-weight:600;font-size:14.5px;cursor:pointer}
 .link{float:right;margin-top:6px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer}
 .link:hover{color:var(--text)}
 .dark{background:#15171c;border-color:#15171c;color:#f2f2f4}
-.dark .sub{color:rgba(255,255,255,.55)}
+.dark .sub{color:rgba(255,255,255,.72)}
 .chart{width:100%;height:calc(100% - 46px);min-height:220px}
-.legend{display:flex;gap:12px;font-size:12px;color:inherit;opacity:.8}
+.legend{display:flex;gap:12px;font-size:14px;color:inherit;opacity:.8}
 .legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:middle}
 </style></head><body><div class="wrap" id="w"></div>
 """
@@ -469,8 +469,8 @@ function voltChart(id,B){
   ch.setOption({animationDuration:900,animationEasing:'cubicOut',grid:{left:46,right:14,top:14,bottom:40},
     tooltip:{trigger:'axis',backgroundColor:'#22252c',borderWidth:0,textStyle:{color:'#fff'},
       formatter:p=>{const i=p[0].dataIndex;return `<b>${B.kind[i]} ${B.names[i]}</b><br>전압 ${B.vm[i].toFixed(4)} pu<br>한계 ${B.lo[i]} – ${B.hi[i]} pu${bad[i]?'<br><b style="color:'+D.amb+'">넘음</b>':''}<br><span style="opacity:.6">누르면 계통도에서 위치</span>`}},
-    xAxis:{type:'category',data:B.names,axisLabel:{color:'rgba(255,255,255,.5)',fontSize:10},axisLine:{lineStyle:{color:'rgba(255,255,255,.2)'}}},
-    yAxis:{type:'value',scale:true,axisLabel:{color:'rgba(255,255,255,.5)',fontSize:10},splitLine:{lineStyle:{color:'rgba(255,255,255,.07)'}}},
+    xAxis:{type:'category',data:B.names,axisLabel:{color:'rgba(255,255,255,.72)',fontSize:13},axisLine:{lineStyle:{color:'rgba(255,255,255,.2)'}}},
+    yAxis:{type:'value',scale:true,axisLabel:{color:'rgba(255,255,255,.72)',fontSize:13},splitLine:{lineStyle:{color:'rgba(255,255,255,.07)'}}},
     dataZoom:[{type:'inside'}],
     series:[
      {type:'line',data:B.hi,step:'middle',symbol:'none',lineStyle:{type:'dashed',color:'rgba(255,255,255,.35)',width:1},silent:true},
@@ -485,11 +485,11 @@ function loadBars(id,rows,n=10){
   const L=rows.slice(0,n).reverse(), ch=chart(id);
   ch.setOption({animationDuration:700,animationEasing:'cubicOut',grid:{left:56,right:50,top:6,bottom:18},
     tooltip:{trigger:'axis',axisPointer:{type:'shadow'},formatter:p=>`선로 ${p[0].name}<br>부하율 ${p[0].value} %<br><span style="opacity:.6">누르면 계통도에서 위치</span>`},
-    xAxis:{type:'value',max:v=>Math.ceil(Math.max(140,v.max*1.05)/20)*20,axisLabel:{color:C.muted,fontSize:10,formatter:'{value}%'},splitLine:{lineStyle:{color:css.hair}}},
-    yAxis:{type:'category',data:L.map(r=>r[0]),axisLabel:{color:C.muted,fontSize:11},axisLine:{show:false},axisTick:{show:false}},
+    xAxis:{type:'value',max:v=>Math.ceil(Math.max(140,v.max*1.05)/20)*20,axisLabel:{color:C.muted,fontSize:13,formatter:'{value}%'},splitLine:{lineStyle:{color:css.hair}}},
+    yAxis:{type:'category',data:L.map(r=>r[0]),axisLabel:{color:C.text,fontSize:12.5},axisLine:{show:false},axisTick:{show:false}},
     series:[{type:'bar',data:L.map(r=>({value:r[1],itemStyle:{color:r[1]>100?D.amb:C.accent,borderRadius:[0,5,5,0]}})),
       barWidth:9,showBackground:true,backgroundStyle:{color:css.hair,borderRadius:5},
-      label:{show:true,position:'right',formatter:'{c}%',color:C.muted,fontSize:11},animationDelay:i=>(L.length-i)*70,
+      label:{show:true,position:'right',formatter:'{c}%',color:C.text,fontSize:13,fontWeight:600},animationDelay:i=>(L.length-i)*70,
       markLine:{symbol:'none',silent:true,data:[{xAxis:100}],lineStyle:{color:C.muted,type:'dashed'},label:{formatter:'100%',color:C.muted}}}]});
   ch.getZr().on('click',e=>{if(!ch.containPixel('grid',[e.offsetX,e.offsetY]))return;     // 막대 줄 어디를 눌러도 그 선로
     const q=ch.convertFromPixel({seriesIndex:0},[e.offsetX,e.offsetY]),i=q?Math.round(q[1]):-1;if(i>=0&&i<L.length)focusOn(L[i][0])});
@@ -500,7 +500,7 @@ function topoChart(id){if(!D.topo)return;const ch=chart(id),col=k=>k=='DC'?'#7fb
   ch.setOption({series:[{type:'graph',layout:'force',roam:true,force:{repulsion:38,edgeLength:16,gravity:.12},symbolSize:6,
     data:D.topo.nodes.map(([lab,k])=>({name:lab,itemStyle:{color:col(k)}})),
     links:D.topo.edges.map(([a,b,k])=>({source:a,target:b,lineStyle:{color:k=='IC'?'#c9a0ff':(DK?'#4a4f5a':'#cfd4dc'),type:k=='IC'?'dashed':'solid',width:1.2}})),
-    label:{show:false},emphasis:{focus:'adjacency',label:{show:true,fontSize:10,color:C.text}}}]});stop(id)}
+    label:{show:false},emphasis:{focus:'adjacency',label:{show:true,fontSize:12.5,color:C.text}}}]});stop(id)}
 function parts(){return [`AC ${D.n_ac}`].concat(D.n_dc?[`DC ${D.n_dc}`]:[]).concat(D.n_icn?[`IC ${D.n_icn}`]:[]).join(' · ')}
 """
 
@@ -525,8 +525,8 @@ def icon_sprite() -> str:
 
 # 그래프 · 카드 iframe 은 따로 된 문서라 묶음을 자기 안에 넣는다
 COMMON_JS = ("if(!document.getElementById('sprite'))document.body.insertAdjacentHTML('beforeend',"
-             + json.dumps(icon_sprite() + "<style>" + ICON_CSS + ".kpi .ic .ico{width:18px;height:18px}"
-                          ".empty b .ico{width:28px;height:28px}</style>", ensure_ascii=False) + ");\n"
+             + json.dumps(icon_sprite() + "<style>" + ICON_CSS + ".kpi .ic .ico{width:24px;height:24px}"
+                          ".empty b .ico{width:34px;height:34px}</style>", ensure_ascii=False) + ");\n"
              + "const ico=n=>`<svg class=\"ico\" aria-hidden=\"true\"><use href=\"#i-${n}\"/></svg>`;\n" + COMMON_JS)
 
 # ── 스냅샷 결과 개요 ──
@@ -619,8 +619,8 @@ if(D.n_keys){const hgt=34+26*D.heat_keys.length;
   const hm=chart('heat');
   hm.setOption({grid:{left:120,right:6,top:22,bottom:4},animationDuration:600,
     tooltip:{formatter:p=>`${Y[p.value[1]]} · ${p.value[0]+1} H<br>${p.data.cell?p.data.cell[1]+'  ('+p.data.cell[2]+')':'한계 안'}<br><span style="opacity:.6">누르면 이 시각의 개요로</span>`},
-    xAxis:{type:'category',data:H,position:'top',axisLabel:{color:C.muted,fontSize:10},axisLine:{show:false},axisTick:{show:false},splitArea:{show:false}},
-    yAxis:{type:'category',data:Y,inverse:true,axisLabel:{color:C.text,fontSize:12},axisLine:{show:false},axisTick:{show:false}},
+    xAxis:{type:'category',data:H,position:'top',axisLabel:{color:C.muted,fontSize:12.5},axisLine:{show:false},axisTick:{show:false},splitArea:{show:false}},
+    yAxis:{type:'category',data:Y,inverse:true,axisLabel:{color:C.text,fontSize:13},axisLine:{show:false},axisTick:{show:false}},
     series:[{type:'heatmap',data:pts,animationDelay:i=>(i%N)*15,
       markArea:D.t_bad!=null?{silent:true,itemStyle:{color:'rgba(245,163,0,.10)'},data:[[{xAxis:H[D.t_bad]},{xAxis:H[D.t_bad]}]]}:undefined}]});
   hm.on('click',p=>send('time:'+p.value[0]));stop('heat')}
@@ -647,11 +647,11 @@ const ml=[];if(D.hi!=null)ml.push({yAxis:D.hi,label:{formatter:'상한'}});if(D.
 env.setOption({animationDuration:900,grid:{left:46,right:30,top:10,bottom:26},
   tooltip:{trigger:'axis',backgroundColor:'#22252c',borderWidth:0,textStyle:{color:'#fff'},
     formatter:p=>{const k=p[0].dataIndex;return `<b>${k+1} H</b><br>${D.vmin[k].toFixed(4)} – ${D.vmax[k].toFixed(4)} pu<br><span style="opacity:.6">누르면 이 시각의 개요로</span>`}},
-  xAxis:{type:'category',data:H,boundaryGap:false,axisLabel:{color:'rgba(255,255,255,.5)',fontSize:10},axisLine:{lineStyle:{color:'rgba(255,255,255,.2)'}}},
-  yAxis:{type:'value',scale:true,axisLabel:{color:'rgba(255,255,255,.5)',fontSize:10},splitLine:{lineStyle:{color:'rgba(255,255,255,.07)'}}},
+  xAxis:{type:'category',data:H,boundaryGap:false,axisLabel:{color:'rgba(255,255,255,.72)',fontSize:13},axisLine:{lineStyle:{color:'rgba(255,255,255,.2)'}}},
+  yAxis:{type:'value',scale:true,axisLabel:{color:'rgba(255,255,255,.72)',fontSize:13},splitLine:{lineStyle:{color:'rgba(255,255,255,.07)'}}},
   series:[
    {type:'line',data:D.vmin,stack:'b',symbol:'none',lineStyle:{color:'rgba(255,255,255,.75)',width:1.4},
-    markLine:ml.length?{symbol:'none',silent:true,lineStyle:{type:'dashed',color:'rgba(255,255,255,.4)'},label:{color:'rgba(255,255,255,.5)',fontSize:10},data:ml}:undefined},
+    markLine:ml.length?{symbol:'none',silent:true,lineStyle:{type:'dashed',color:'rgba(255,255,255,.4)'},label:{color:'rgba(255,255,255,.5)',fontSize:12.5},data:ml}:undefined},
    {type:'line',data:D.vmax.map((v,k)=>v-D.vmin[k]),stack:'b',symbol:'none',lineStyle:{color:'rgba(255,255,255,.75)',width:1.4},
     areaStyle:{color:'rgba(255,255,255,.16)'},tooltip:{show:false}},
    {type:'scatter',data:dots,symbolSize:8,itemStyle:{color:D.amb,shadowBlur:8,shadowColor:D.amb},z:5}]});
@@ -665,8 +665,8 @@ document.getElementById('det').onclick=()=>send('details');
 if(D.rated){const hb=chart('hours');
   hb.setOption({animationDuration:700,grid:{left:44,right:10,top:10,bottom:24},
     tooltip:{trigger:'axis',axisPointer:{type:'shadow'},formatter:p=>{const k=p[0].dataIndex,v=D.tops[k];return `<b>${k+1} H</b><br>${v!=null?D.top_names[k]+'  '+v.toFixed(0)+' %':'정격 없음'}<br><span style="opacity:.6">누르면 이 시각의 개요로</span>`}},
-    xAxis:{type:'category',data:H,axisLabel:{color:C.muted,fontSize:10},axisTick:{show:false},axisLine:{lineStyle:{color:css.hair}}},
-    yAxis:{type:'value',max:v=>Math.ceil(Math.max(120,v.max*1.08)/50)*50,axisLabel:{color:C.muted,fontSize:10,formatter:'{value}%'},splitLine:{lineStyle:{color:css.hair}}},
+    xAxis:{type:'category',data:H,axisLabel:{color:C.muted,fontSize:12.5},axisTick:{show:false},axisLine:{lineStyle:{color:css.hair}}},
+    yAxis:{type:'value',max:v=>Math.ceil(Math.max(120,v.max*1.08)/50)*50,axisLabel:{color:C.muted,fontSize:13,formatter:'{value}%'},splitLine:{lineStyle:{color:css.hair}}},
     series:[{type:'bar',data:D.tops.map(v=>({value:v,itemStyle:{color:v>100?D.amb:C.accent,borderRadius:[4,4,0,0]}})),barMaxWidth:18,
       animationDelay:i=>i*35,markLine:{symbol:'none',silent:true,data:[{yAxis:100}],lineStyle:{color:C.muted,type:'dashed'},label:{formatter:'100%',color:C.muted,position:'insideEndTop'}}}]});
   hb.on('click',p=>send('time:'+p.dataIndex));stop('hours')}
@@ -679,11 +679,11 @@ DETAIL_JS = r"""
 W.classList.add('detail'); document.body.style.background=C.surface;
 W.innerHTML='<div id="c" style="width:100%;height:100vh"></div>';
 const ch=chart('c'), K=D.kind, T=C.text, M=C.muted, HAIR=css.hair;
-const tip={backgroundColor:DK?'#22252c':'#ffffff',borderColor:HAIR,textStyle:{color:T,fontSize:12},confine:true};
-const ax=o=>Object.assign({axisLabel:{color:M,fontSize:10},axisLine:{lineStyle:{color:HAIR}},axisTick:{show:false},
+const tip={backgroundColor:DK?'#22252c':'#ffffff',borderColor:HAIR,textStyle:{color:T,fontSize:13},confine:true};
+const ax=o=>Object.assign({axisLabel:{color:M,fontSize:13},axisLine:{lineStyle:{color:HAIR}},axisTick:{show:false},
   splitLine:{lineStyle:{color:HAIR}}},o);
 const base={animationDuration:800,animationEasing:'cubicOut',
-  title:{text:D.title,left:'center',top:6,textStyle:{color:T,fontSize:13,fontWeight:600}},
+  title:{text:D.title,left:'center',top:6,textStyle:{color:T,fontSize:14,fontWeight:600}},
   grid:{left:58,right:26,top:44,bottom:44},tooltip:Object.assign({trigger:'axis'},tip),dataZoom:[{type:'inside'}]};
 const dash=(data,color,name)=>({type:'line',data,step:'middle',symbol:'none',name,silent:true,
   lineStyle:{type:'dashed',color,width:1}});
@@ -711,14 +711,14 @@ if(K==='volt'){
     yAxis:ax({type:'category',data:N,name:'출발',nameLocation:'middle',nameGap:46,inverse:true,nameTextStyle:{color:M},splitLine:{show:false}}),
     dataZoom:[{type:'inside',xAxisIndex:0},{type:'inside',yAxisIndex:0}],
     visualMap:{min:-m,max:m,calculable:false,orient:'horizontal',left:'center',bottom:4,itemHeight:120,itemWidth:10,
-      text:[`+${m.toFixed(0)}`,`−${m.toFixed(0)}`],textStyle:{color:M,fontSize:10},inRange:{color:[D.dc,DK?'#2a2e37':'#f1f3f6',D.ac]}},
+      text:[`+${m.toFixed(0)}`,`−${m.toFixed(0)}`],textStyle:{color:M,fontSize:12.5},inRange:{color:[D.dc,DK?'#2a2e37':'#f1f3f6',D.ac]}},
     series:[{type:'heatmap',data:D.pts,itemStyle:{borderColor:C.surface,borderWidth:1},emphasis:{itemStyle:{borderColor:T,borderWidth:1.5}},animationDuration:600}]});
   ch.on('click',p=>focusOn(`${N[p.value[1]]}–${N[p.value[0]]}`));
 }else if(K==='load'){
   opt=Object.assign({},base,{grid:{left:58,right:26,top:44,bottom:60},
     tooltip:Object.assign({trigger:'axis',axisPointer:{type:'shadow'},formatter:p=>`${p[0].name}<br><b>${p[0].value} %</b><br><span style="opacity:.6">누르면 계통도에서 그 선로</span>`},tip),
-    xAxis:ax({type:'category',data:D.names,axisLabel:{color:M,fontSize:9,rotate:45},splitLine:{show:false}}),
-    yAxis:ax({type:'value',max:v=>Math.ceil(Math.max(120,v.max*1.08)/20)*20,axisLabel:{color:M,fontSize:10,formatter:'{value}%'}}),
+    xAxis:ax({type:'category',data:D.names,axisLabel:{color:M,fontSize:11,rotate:45},splitLine:{show:false}}),
+    yAxis:ax({type:'value',max:v=>Math.ceil(Math.max(120,v.max*1.08)/20)*20,axisLabel:{color:M,fontSize:13,formatter:'{value}%'}}),
     series:[{type:'bar',barMaxWidth:16,data:D.y.map(v=>({value:v,itemStyle:{color:v>100?D.amb:C.accent,borderRadius:[3,3,0,0]}})),
       animationDelay:i=>i*12,markLine:{symbol:'none',silent:true,data:[{yAxis:100}],lineStyle:{color:D.amb,type:'dashed'},
       label:{formatter:'100%',color:M,position:'insideEndTop'}}}]});
@@ -732,7 +732,7 @@ if(K==='volt'){
     yAxis:ax({type:'value',min:v=>Math.floor((lo-pad)*100)/100,max:v=>Math.ceil((hi+pad)*100)/100}),
     series:[{type:'line',data:D.y,showAllSymbol:true,symbolSize:7,itemStyle:{color:D.color},
       lineStyle:{color:D.color,width:1.6,type:D.dashed?'dashed':'solid'},animationDelay:i=>i*25,
-      markLine:ml.length?{symbol:'none',silent:true,lineStyle:{color:D.lim,type:'dashed'},label:{color:M,fontSize:10,formatter:p=>p.name},data:ml}:undefined}]});
+      markLine:ml.length?{symbol:'none',silent:true,lineStyle:{color:D.lim,type:'dashed'},label:{color:M,fontSize:12.5,formatter:p=>p.name},data:ml}:undefined}]});
 }
 ch.setOption(opt);
 """
@@ -763,7 +763,7 @@ const nodes=()=>G.nodes.map((n,i)=>{const sz=n[1]=='3권선'?6:(n[3]?13:9);retur
   itemStyle:i===FN?{color:BAD.has(i)?D.amb:col(n[1]),borderColor:C.text,borderWidth:3,shadowBlur:22,shadowColor:BAD.has(i)?D.amb:col(n[1])}
     :{color:BAD.has(i)?D.amb:col(n[1]),borderColor:C.surface,borderWidth:1.5,shadowBlur:BAD.has(i)?12:0,shadowColor:D.amb},
   label:HOT(i)?{show:true,formatter:n[0],position:'right',fontSize:13,fontWeight:700,color:C.text}
-    :{show:!many,formatter:n[0],position:'right',fontSize:9,color:C.muted}}});
+    :{show:!many,formatter:n[0],position:'right',fontSize:10.5,color:C.muted}}});
 // 그림 칸을 버스 자리의 가로세로 비율에 맞춘다 (2026-11-30). ECharts 는 자리 전체를 칸에 가로 · 세로 따로 늘려 맞추고
 // 점 크기는 가로 배율로만 되돌려서(`_getNodeGlobalScale` = scaleX), 비율이 다르면 원이 타원 · 정사각형이 직사각형이 된다.
 const PAD={l:20,r:20,t:70,b:20};
@@ -778,7 +778,7 @@ const mid=()=>{const P=G.layouts[LAY],k=FN>=0?[FN]:ENDS;return [k.reduce((s,i)=>
 ch.setOption({animationDurationUpdate:300,
   title:{text:`계통도 · ${t+1} H${FTXT?' · '+FTXT+' 강조':''}`,subtext:'선 색 = 부하율 · 주황 = 한계를 넘은 버스 · 버스를 끌면 자리가 기억됩니다 · 누르면 24시간 그래프',left:'center',top:6,
     textStyle:{color:C.text,fontSize:13,fontWeight:600},subtextStyle:{color:C.muted,fontSize:11}},
-  tooltip:{confine:true,backgroundColor:DK?'#22252c':'#fff',borderColor:css.hair,textStyle:{color:C.text,fontSize:12},
+  tooltip:{confine:true,backgroundColor:DK?'#22252c':'#fff',borderColor:css.hair,textStyle:{color:C.text,fontSize:13},
     formatter:p=>{if(p.dataType==='edge'){const e=G.edges[p.dataIndex],v=L[p.dataIndex];
       return `${G.nodes[e[0]][0]} — ${G.nodes[e[1]][0]}<br>${e[2]}${v!=null?`<br>부하율 <b>${v} %</b>`:''}`}
       const n=G.nodes[p.dataIndex],v=VM[p.dataIndex];return `<b>${n[1]} ${n[0]}</b>${n[3]?' · slack':''}${v!=null?`<br>전압 ${v.toFixed(4)} pu`:''}${BAD.has(p.dataIndex)?'<br><b style="color:'+D.amb+'">한계 넘음</b>':''}`}},
@@ -822,23 +822,23 @@ const series=S.series.map((s,i)=>s.type==='bar'?{type:'bar',name:s.name,data:s.d
   :s.type==='dots'?{type:'scatter',name:s.name,data:s.data,symbolSize:Math.max(5,s.size*.85),itemStyle:{color:s.color},z:4,animationDelay:j=>Math.min(j*10,700)}
   :{type:'line',name:s.name,data:s.data,showSymbol:false,lineStyle:{color:s.color,width:Math.max(1.2,s.width),type:s.dashed?'dashed':'solid'},itemStyle:{color:s.color},z:3});
 S.marks.forEach(m=>series.push({type:'line',name:m.name||'',data:[],itemStyle:{color:m.color},lineStyle:{color:m.color,type:'dashed'},
-  markLine:{symbol:'none',silent:true,lineStyle:{color:m.color,type:'dashed',width:1.2},label:{show:!!m.name,formatter:m.name,color:M,fontSize:10,position:'insideEndTop'},
+  markLine:{symbol:'none',silent:true,lineStyle:{color:m.color,type:'dashed',width:1.2},label:{show:!!m.name,formatter:m.name,color:M,fontSize:12.5,position:'insideEndTop'},
     data:[m.y!=null?{yAxis:m.y}:{xAxis:catx?m.x-1:m.x}]}}));
 const big=series.reduce((a,s)=>a+(s.data?s.data.length:0),0)>4000;
 ch.setOption({animation:!big,animationDuration:900,animationEasing:'cubicOut',
   title:{text:S.title,left:'center',top:6,textStyle:{color:T,fontSize:13,fontWeight:600}},
   legend:S.legend&&names.length?{data:names,type:'scroll',orient:'vertical',right:6,top:34,textStyle:{color:M,fontSize:11},icon:'circle'}:undefined,
   grid:{left:62,right:S.legend&&names.length?Math.min(190,30+Math.max(...names.map(n=>n.length))*9):26,top:40,bottom:S.x.title?52:36},
-  tooltip:{trigger:catx?'axis':'item',confine:true,backgroundColor:DK?'#22252c':'#fff',borderColor:HAIR,textStyle:{color:T,fontSize:12},
+  tooltip:{trigger:catx?'axis':'item',confine:true,backgroundColor:DK?'#22252c':'#fff',borderColor:HAIR,textStyle:{color:T,fontSize:13},
     axisPointer:{type:catx&&S.series.some(s=>s.type==='bar')?'shadow':'line'},
     valueFormatter:v=>Array.isArray(v)?fx(S.y&&S.y.fmt,v[1]):(v==null?'—':fx(S.y&&S.y.fmt,v)),
     formatter:catx?undefined:p=>`${p.seriesName}<br>${fx(S.x.fmt,p.value[0])} , <b>${fx(S.y&&S.y.fmt,p.value[1])}</b>`},
   dataZoom:[{type:'inside'}],
   xAxis:catx?{type:'category',data:S.x.data,name:S.x.title||'',nameLocation:'middle',nameGap:30,nameTextStyle:{color:M},
-      axisLabel:{color:M,fontSize:10,interval:S.x.sparse?0:'auto',hideOverlap:true},axisLine:{lineStyle:{color:HAIR}},axisTick:{show:false}}
+      axisLabel:{color:M,fontSize:12.5,interval:S.x.sparse?0:'auto',hideOverlap:true},axisLine:{lineStyle:{color:HAIR}},axisTick:{show:false}}
     :{type:'value',min:S.x.min,max:S.x.max,name:S.x.title||'',nameLocation:'middle',nameGap:30,nameTextStyle:{color:M},
-      axisLabel:{color:M,fontSize:10,formatter:v=>fx(S.x.fmt,v)},axisLine:{lineStyle:{color:HAIR}},splitLine:{lineStyle:{color:HAIR}}},
+      axisLabel:{color:M,fontSize:12.5,formatter:v=>fx(S.x.fmt,v)},axisLine:{lineStyle:{color:HAIR}},splitLine:{lineStyle:{color:HAIR}}},
   yAxis:{type:'value',min:S.y?S.y.min:undefined,max:S.y?S.y.max:undefined,name:S.y&&S.y.title||'',nameTextStyle:{color:M},
-    axisLabel:{color:M,fontSize:10,formatter:v=>fx(S.y&&S.y.fmt,v)},axisLine:{lineStyle:{color:HAIR}},splitLine:{lineStyle:{color:HAIR}}},
+    axisLabel:{color:M,fontSize:12.5,formatter:v=>fx(S.y&&S.y.fmt,v)},axisLine:{lineStyle:{color:HAIR}},splitLine:{lineStyle:{color:HAIR}}},
   series});
 """

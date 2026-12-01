@@ -132,7 +132,7 @@ def payload(app):
                        case=Path(str(name)).stem, kind=str(info).split(" · ")[0],
                        method=getattr(sol, "method", "nr") or "nr", gs_why=_gs_why(app))
     js = dict(common=WO.COMMON_JS, snap=WO.SNAP_JS, check=WO.CHECK_JS, dyn=WO.DYN_JS, detail=WO.DETAIL_JS, topo=WO.TOPO_JS,
-              spec=WO.SPEC_JS)
+              spec=WO.SPEC_JS, head=WO.HEAD)   # head = 카드 CSS — 화면 코드와 함께 (사이트는 값 파일을 다시 안 만들어도 됨)
     return dict(data=WO._clean(data), det=WO._clean(det), js=js)
 
 

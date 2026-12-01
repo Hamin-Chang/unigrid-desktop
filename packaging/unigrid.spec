@@ -67,6 +67,9 @@ datas.append((str(REPO / "src" / "web" / "ui.html"), "web"))
 # 아이콘 (Tabler Icons 3.19.0 · MIT · 2026-11-30) — 그래프 · 카드 iframe 의 아이콘 묶음을 `web_overview.icon_sprite` 가 켤 때 이 폴더로 만든다.
 datas.append((str(REPO / "src" / "web" / "icons" / "*.svg"), "web/icons"))
 datas.append((str(REPO / "src" / "web" / "icons" / "LICENSE"), "web/icons"))
+# 계산 중 표시 (thinking-orbs 0.3.1 · MIT · 2026-11-30) — ui.html 이 <script src="thinking-orbs.js"> 로 읽는다.
+datas.append((str(REPO / "src" / "web" / "thinking-orbs.js"), "web"))
+datas.append((str(REPO / "src" / "web" / "thinking-orbs.LICENSE"), "web"))
 
 # ── 뺄 것 ───────────────────────────────────────────────────────
 # 앱이 실제로 쓰는 Qt 는 QtCore·QtGui·QtWidgets·QtCharts + QtWebEngine(웹 화면 · 2026-11-28)이다.
