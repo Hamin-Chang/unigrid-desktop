@@ -38,7 +38,7 @@ echo ==============================================================
 echo [3] what PyInstaller warned about in the last app build
 set "WARN=packaging\build\unigrid\warn-unigrid.txt"
 if exist "%WARN%" (
-    findstr /i "load_case case_guard pandas openpyxl dateutil tzdata" "%WARN%"
+    findstr /i "load_case mp_eval pandas openpyxl dateutil tzdata" "%WARN%"
 ) else (
     echo    no warn file yet: %WARN%
 )

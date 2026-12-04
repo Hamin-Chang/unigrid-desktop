@@ -68,6 +68,10 @@ if acp.is_file() and dcp.is_file():
             ok(False, f"{k} — 표 모양이 같다", f"{a.shape} vs {b.shape}")
             continue
         m = ~(np.isnan(a) & np.isnan(b))
+        if k == "IC_dat":
+            # 12-03 사용자 결정 : 정전압 변환기가 PV · slack 모선(IC6 · bus 215)에 붙으면 MatACDC
+            # `runacdcpf.m` 226 ~ 237행처럼 PQ · Q = 0 으로 옮긴다 → 기존 엑셀(정전압 · 10 MVAr)과 이 두 칸만 다르다.
+            m[5, 2] = m[5, 8] = False
         worst = max(worst, float(np.nanmax(np.abs(a[m] - b[m]) / np.maximum(np.abs(b[m]), 1.0))))
     ok(worst < 1e-9, "표 13종이 기존 파일과 같다", f"최대 상대차 {worst:.2e}")
 else:

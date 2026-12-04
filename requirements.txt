@@ -28,3 +28,8 @@ PySide6==6.9.1
 pandas==2.3.3
 numpy==2.4.6
 openpyxl
+
+# OpenDSS .dss → UNIGRID 변환(dss_to_case)이 OpenDSS 엔진에게 값을 물어 읽는다 (2026-12-03).
+#    dss_python_backend 0.14.5(엔진 본체 · BSD)가 함께 깔린다 · wheel = abi3 라 3.12 그대로.
+#    판을 박는 까닭 = 변환 시험(작은 시험 130 · 계통 10)을 이 판으로 맞췄다.
+dss_python==0.15.7

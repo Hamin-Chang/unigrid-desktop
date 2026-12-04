@@ -848,7 +848,7 @@ class OpenDialog(QDialog):
         self.setWindowTitle("계통 파일 불러오기")
         self.setMinimumWidth(520)
         self.setStyleSheet(parent.styleSheet())
-        self.picked = None            # ("xlsx"|"m"|"raw"|"matacdc")
+        self.picked = None            # ("xlsx"|"m"|"raw"|"dss"|"matacdc")
         v = QVBoxLayout(self)
         v.setContentsMargins(20, 18, 20, 18)
         v.setSpacing(11)
@@ -859,6 +859,7 @@ class OpenDialog(QDialog):
                 ("xlsx",    "UNIGRID 엑셀  (.xlsx)", "이 앱이 쓰는 형식 · AC/DC 다 담는다"),
                 ("m",       "MATPOWER  (.m)",        "AC 계통"),
                 ("raw",     "PSS/E  (.raw)",         "AC 계통 · 3권선 포함"),
+                ("dss",     "OpenDSS  (.dss)",       "배전 계통 · master 파일을 고른다"),
                 ("matacdc", "MatACDC  (.m 두 파일)", "AC/DC 혼합 계통 · AC 와 DC 를 차례로 고른다")]:
             b = QPushButton(f"{name}\n{desc}")
             b.setMinimumHeight(60)
@@ -928,6 +929,14 @@ class _GripSplitter(QSplitter):
         return _GripHandle(self.orientation(), self, self._c)
 
 
+def _matacdc_note(parent, case):
+    """MatACDC 변환이 바꾼 것을 알린다 (2026-12-03 · `unigrid_convert.matacdc_to_case` 의 `case.notes`)."""
+    notes = getattr(case, "notes", None)
+    if notes:
+        QMessageBox.information(parent, "MatACDC 와 같게 옮긴 곳",
+                                "MatACDC 가 계산할 때 하는 처리를 그대로 옮겼습니다.\n\n" + "\n".join("· " + n for n in notes))
+
+
 class ConvertDialog(QDialog):
     def __init__(self, parent, c):
         super().__init__(parent)
@@ -951,6 +960,7 @@ class ConvertDialog(QDialog):
         for name, desc, patt in [
                 ("MATPOWER  (.m)", "AC 계통", "MATPOWER 케이스 (*.m)"),
                 ("PSS/E  (.raw)", "AC 계통 · 3권선 포함", "PSS/E 계통 (*.raw *.RAW)"),
+                ("OpenDSS  (.dss)", "배전 계통 · master 파일을 고른다", "OpenDSS 계통 (*.dss *.DSS)"),
                 ("MatACDC", "AC/DC 혼합 계통", "")]:
             b = QPushButton(f"{name}\n{desc}")
             b.setMinimumHeight(64)
@@ -998,6 +1008,7 @@ class ConvertDialog(QDialog):
                 QMessageBox.warning(self, "읽지 못했습니다",
                                     f"MatACDC 케이스를 읽지 못했습니다.\n\n{exc}")
                 return
+            _matacdc_note(self, case)
         else:
             src, _ = QFileDialog.getOpenFileName(self, f"{name} 파일 고르기", "", patt)
             if not src:
@@ -1006,6 +1017,11 @@ class ConvertDialog(QDialog):
             try:
                 case = load_case(str(src))
             except Exception as exc:
+                from load_case import DSS_FAIL
+                win = self.parent()
+                if str(exc).startswith(DSS_FAIL) and hasattr(win, "_convert_fail_box"):
+                    win._convert_fail_box(str(exc)[len(DSS_FAIL):])   # .dss 막힘 = 불러오기와 같은 「변환 실패」 상자 (2026-12-03)
+                    return
                 QMessageBox.warning(self, "읽지 못했습니다",
                                     f"{src.name} 을 읽지 못했습니다.\n\n{exc}")
                 return
@@ -1054,7 +1070,7 @@ class ImportDialog(QDialog):
         d1 = QLabel("여기로 파일을 끌어다 놓거나")
         d1.setAlignment(Qt.AlignCenter)
         d1.setStyleSheet(f"color:{c['text']};font-size:16px;font-weight:600;")
-        d2 = QLabel(".xlsx  ·  .m  ·  .raw     (형식은 자동으로 알아냄)")
+        d2 = QLabel(".xlsx  ·  .m  ·  .raw  ·  .dss     (형식은 자동으로 알아냄)")
         d2.setAlignment(Qt.AlignCenter)
         d2.setStyleSheet(f"color:{c['muted']};font-size:13px;")
         dv.addWidget(d1)
@@ -1292,7 +1308,7 @@ class ExportDialog(QDialog):
 
 
 # ─────────────────────────────────────────── 본 창
-DROP_EXT = {".xlsx", ".m", ".raw"}
+DROP_EXT = {".xlsx", ".m", ".raw", ".dss"}
 
 
 def dropped_path(event):
@@ -4913,7 +4929,7 @@ class Proto(QMainWindow):
         self.dropzone = drop        # 끌어다 놓을 때 밝히려고 들고 있는다
         self.drop_label = d1
         fr = QHBoxLayout(); fr.setSpacing(6); fr.addStretch()
-        for t in ("UNIGRID 엑셀 .xlsx", "MATPOWER .m", "PSS/E .raw"):
+        for t in ("UNIGRID 엑셀 .xlsx", "MATPOWER .m", "PSS/E .raw", "OpenDSS .dss"):
             ch = QLabel(t)
             ch.setStyleSheet(f"background:{c['nav_on']};color:{c['nav_fg']};border-radius:8px;"
                              "padding:4px 10px;font-size:12px;")
@@ -5161,7 +5177,7 @@ class Proto(QMainWindow):
         top.addStretch()
         v.addLayout(top)
 
-        stem = name.replace(".xlsx", "").replace(".m", "").replace(".raw", "")
+        stem = name.replace(".xlsx", "").replace(".m", "").replace(".raw", "").replace(".dss", "")
         # Qt 는 밑줄을 줄 끊는 자리로 안 쳐서 긴 이름이 그냥 잘린다.
         # 밑줄 뒤에 폭 0짜리 끊김표(U+200B)를 넣어 두 줄까지 보이게 한다.
         f = QLabel(stem.replace("_", "_​"))
@@ -8595,7 +8611,8 @@ class Proto(QMainWindow):
 
         patt = {"xlsx": "UNIGRID 케이스 (*.xlsx *.xls)",
                 "m":    "MATPOWER 케이스 (*.m)",
-                "raw":  "PSS/E 계통 (*.raw *.RAW)"}[kind]
+                "raw":  "PSS/E 계통 (*.raw *.RAW)",
+                "dss":  "OpenDSS 계통 (*.dss *.DSS)"}[kind]
         path, _ = QFileDialog.getOpenFileName(self, "계통 파일 선택", start, patt)
         if not path:
             return
@@ -8642,6 +8659,7 @@ class Proto(QMainWindow):
             QMessageBox.warning(self, "읽지 못했습니다",
                                 f"MatACDC 케이스를 읽지 못했습니다.\n\n{exc}")
             return
+        _matacdc_note(self, case)
         # ⚠️ `case` 를 직접 넘기므로 `_start_solve` 가 **새 파일인 줄 모른다** —
         #    그 갈래는 `case is None` 일 때만 도는데, 그러면 앞 계통의 「바꾼 것」·
         #    곡선이 남아 화면과 어긋난다. 새 파일이라고 알려 준다.
@@ -8891,9 +8909,59 @@ class Proto(QMainWindow):
             pass
         self._solve_failed_qt(msg)
 
+    def _convert_fail_box(self, cause):
+        """.dss 변환이 막혔을 때 (2026-12-03) — 아이콘 + 「변환 실패」 한 줄 · 원인은 [자세히 보기] 안에.
+
+        계산 실패 상자(_fail_box)를 쓰지 않는다 — 계산을 시작하기 전에 멈춘 것이고,
+        원인 글에 「수렴」 이 들어 있으면 그 상자가 계산 발산 안내를 붙여 엉뚱한 조언이 된다.
+        아이콘 = 웹 화면과 같은 Tabler `alert-circle` (빨강) · 못 그리면 Qt 기본 빨간 X.
+        """
+        box = QMessageBox(self)
+        box.setWindowTitle("변환 실패")
+        try:
+            from PySide6.QtSvg import QSvgRenderer
+            from PySide6.QtGui import QImage, QPainter, QPixmap
+            from PySide6.QtCore import QByteArray
+            svg = (Path(__file__).resolve().parent / "web" / "icons" / "alert-circle.svg"
+                   ).read_text(encoding="utf-8").replace("currentColor", "#D64545")
+            img = QImage(56, 56, QImage.Format_ARGB32)
+            img.fill(Qt.transparent)
+            p = QPainter(img)
+            QSvgRenderer(QByteArray(svg.encode())).render(p)
+            p.end()
+            box.setIconPixmap(QPixmap.fromImage(img))
+        except Exception:
+            box.setIcon(QMessageBox.Critical)
+        box.setText("변환 실패")
+        box.setInformativeText("OpenDSS 파일을 UNIGRID 계통으로 옮기지 못했습니다.")
+        box.setDetailedText(cause)
+        box.setStandardButtons(QMessageBox.Close)
+        box.button(QMessageBox.Close).setText("닫기")
+        # 펼친 원인 칸이 상자 폭(앱 꾸밈으로 좁음)에 잘리지 않게 폭을 잡는다
+        from PySide6.QtWidgets import QTextEdit, QSpacerItem, QSizePolicy
+        te = box.findChild(QTextEdit)
+        if te is not None:
+            te.setMinimumSize(560, 170)
+        lay = box.layout()
+        if lay is not None and hasattr(lay, "rowCount"):
+            lay.addItem(QSpacerItem(560, 0, QSizePolicy.Minimum, QSizePolicy.Expanding),
+                        lay.rowCount(), 0, 1, lay.columnCount())
+        for b in box.buttons():
+            if box.buttonRole(b) != QMessageBox.ActionRole:
+                continue
+            b.setText("자세히 보기")
+            def _relabel(btn=b):                 # Qt 가 펼칠 때마다 영어로 되돌린다 (_fail_box 와 같음)
+                btn.setText("자세히 감추기" if "Hide" in btn.text() else "자세히 보기")
+            b.clicked.connect(lambda _=False, f=_relabel: QTimer.singleShot(0, f))
+        box.exec()
+
     def _solve_failed_qt(self, msg):
         if getattr(self, "prog", None) is not None:
             self.prog.close()
+        from load_case import DSS_FAIL
+        if (msg or "").startswith(DSS_FAIL):    # .dss 변환에서 멈춤 — 계산 실패가 아니다 (2026-12-03)
+            self._convert_fail_box(msg[len(DSS_FAIL):])
+            return
         pending = getattr(self, "_pending", None)
         if pending:
             # 조건을 바꿔 풀다가 안 풀린 것 — **시나리오는 살려 둔다.**

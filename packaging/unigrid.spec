@@ -100,7 +100,9 @@ a = Analysis(                                    # noqa: F821
     pathex=[str(REPO / "src")],
     binaries=[],
     datas=datas,
-    hiddenimports=[],
+    # OpenDSS 엔진(_dss_capi.abi3.so · cffi)이 안에서 부르는 cffi 본체 — .so 안 import 라 PyInstaller 가 못 따라간다
+    # (2026-12-03 : 빠진 채 얼리니 .dss 를 열 때 「No module named '_cffi_backend'」)
+    hiddenimports=["_cffi_backend"],
     excludes=excludes,
     noarchive=False,
 )

@@ -15,14 +15,13 @@ MATLAB의 load_ACDC_data.m와 동일한 의미로 13개 시트를 numeric matrix
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pandas as pd
-
-import case_guard
 
 
 # runpfACDC_py.m 인자 순서와 동일 (= load_ACDC_data 출력 순서)
@@ -147,20 +146,30 @@ def load_acdc_case(excel_path: str | Path) -> ACDCCase:
     return ACDCCase(case_name=path.name, mode=mode, tables=tables)
 
 
+# .dss 변환이 막히면 오류 글이 이 머리로 시작한다 → 앱이 보고 「변환 실패」 상자(원인은 자세히 보기)를 띄운다 (app.py _convert_fail_box · 2026-12-03)
+DSS_FAIL = "OpenDSS 변환 실패\n"
+
+
+def dss_cause(exc: Exception) -> str:
+    """변환기 오류 → 원인 글. 파이썬 오류 이름을 빼고, 걸린 소자(PVSystem.pv1 (…), …)는 한 줄에 하나씩."""
+    s = re.sub(r"^OpenDSS 쪽 읽기에서 멈춤 : \w+: ", "", str(exc).strip())
+    s = re.sub(r" : (?=[A-Za-z]+\.\S+ \()", " :\n  ", s)
+    return re.sub(r", (?=[A-Za-z]+\.\S+ \()", "\n  ", s)
+
+
 def load_case(path: str | Path) -> ACDCCase:
     """입력 파일 확장자를 보고 알맞은 로더로 ACDCCase를 만든다.
 
         .xlsx / .xls → UniGrid Excel (load_acdc_case)
         .m           → MATPOWER m-file (unigrid_convert.matpower_to_case, AC-only)
         .raw         → PSS/E raw       (unigrid_convert.psse_to_case, AC-only)
+        .dss         → OpenDSS master  (dss_convert.dss_to_case, AC-only · 정상분)
 
     변환 파서는 순환 import를 피하려고 필요할 때 지연 import한다.
 
-    🚨 **읽기 전에 위험한 형태를 먼저 거른다**(`case_guard`, 2026-08-06 여기로 옮김).
-       그전에는 `app.py` 만 걸렀는데, 그러면 시험·스크립트로 읽을 때는 안 걸려서
-       **막으려던 계통이 조용히 들어온다.** 파일을 읽는 문이 여기 하나뿐이므로 여기서 건다.
+    (2026-12-04) 예전에는 여기서 `case_guard` 가 표 뒤 코드가 있는 .m 을 막았다.
+    이제 `matpower_to_case` 가 그 코드를 `mp_eval` 로 계산하므로 막지 않는다.
     """
-    case_guard.check_case_file(path)
     ext = Path(path).expanduser().suffix.lower()
     if ext in (".xlsx", ".xls"):
         case = load_acdc_case(path)
@@ -170,9 +179,15 @@ def load_case(path: str | Path) -> ACDCCase:
     elif ext == ".raw":
         from unigrid_convert import psse_to_case
         case = psse_to_case(path)
+    elif ext == ".dss":
+        from dss_convert import dss_to_case
+        try:
+            case, _info, _num = dss_to_case(Path(path).expanduser().resolve())
+        except Exception as exc:
+            raise ValueError(DSS_FAIL + dss_cause(exc)) from exc
     else:
         raise ValueError(
-            f"지원하지 않는 입력 형식입니다: '{ext}'. .xlsx / .xls / .m / .raw 만 지원합니다."
+            f"지원하지 않는 입력 형식입니다: '{ext}'. .xlsx / .xls / .m / .raw / .dss 만 지원합니다."
         )
     case.tables["DC_Bus_dat"] = dc_bus_8(case.tables.get("DC_Bus_dat", pd.DataFrame()))
     return case

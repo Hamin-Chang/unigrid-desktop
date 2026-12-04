@@ -63,10 +63,10 @@ except Exception:
     _bad("pandas")
 
 try:
-    import case_guard
-    _ok("case_guard", case_guard)
+    import mp_eval
+    _ok("mp_eval", mp_eval)
 except Exception:
-    _bad("case_guard")
+    _bad("mp_eval")
 
 try:
     import read_v2

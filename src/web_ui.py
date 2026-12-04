@@ -608,7 +608,7 @@ def _start_model(app):
                         kind=info.split("·")[0].strip(), counts=info.split("·")[1].strip().replace(" / ", " · ") + " 버스" if "·" in info else ""))
     ready = M.ENGINE.is_ready()
     return dict(recent=rec, engine="ready" if ready else ("fail" if getattr(app, "_warm_failed", False) else "warming"),
-                version=M.VERSION, formats=["UNIGRID 엑셀 .xlsx", "MATPOWER .m", "PSS/E .raw"])
+                version=M.VERSION, formats=["UNIGRID 엑셀 .xlsx", "MATPOWER .m", "PSS/E .raw", "OpenDSS .dss"])
 
 
 def _panel_model(app, which):

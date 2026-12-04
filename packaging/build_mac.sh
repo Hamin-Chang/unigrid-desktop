@@ -30,6 +30,10 @@ ok=1
 for f in "src/app_worker.py" "engine/unigrid_app_mac/unigrid_app_mac.ctf" "EULA.txt"; do
     if [ -e "$RES/$f" ]; then echo "   ✅ $f"; else echo "   ❌ $f 없음"; ok=0; fi
 done
+# OpenDSS 엔진 (.dss 읽기 · 2026-12-03) — 이 패키지용 PyInstaller hook 이 없어 빠져도 조용하다. 자리는 PyInstaller 판마다 달라 이름으로 찾는다.
+for f in "_dss_capi.abi3.so" "libdss_capi.dylib" "libklusolvex.dylib"; do
+    if [ -n "$(find "$APP" -name "$f" -print -quit)" ]; then echo "   ✅ $f (OpenDSS 엔진)"; else echo "   ❌ $f 없음 — .dss 를 못 연다"; ok=0; fi
+done
 n=$(ls "$RES/cases" 2>/dev/null | wc -l | tr -d ' ')
 echo "   예제 계통 $n 개"
 [ "$ok" = 1 ] || { echo "[UNIGRID] 빠진 것이 있다 — 설치본으로 쓰면 안 된다"; exit 1; }

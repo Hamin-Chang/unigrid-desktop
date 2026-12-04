@@ -43,7 +43,7 @@ if not exist "EULA.txt" echo [UNIGRID] missing: EULA.txt & exit /b 1
 REM The app imports pandas/openpyxl to read cases. If they are not in the
 REM venv they are not frozen in either, and the app opens but cannot read
 REM any grid file. Check here instead of finding out on a demo machine.
-"%PY%" -c "import numpy, pandas, openpyxl, PySide6, PyInstaller" 2>nul
+"%PY%" -c "import numpy, pandas, openpyxl, PySide6, PyInstaller, dss" 2>nul
 if errorlevel 1 (
     echo [UNIGRID] missing packages in %PY%
     echo           run: "%PY%" -m pip install -r requirements.txt pyinstaller
@@ -60,6 +60,11 @@ set OK=1
 if exist "packaging\dist\UNIGRID\_internal\src\app_worker.py" (echo    [O] src\app_worker.py) else (echo    [X] src\app_worker.py MISSING & set OK=0)
 if exist "packaging\dist\UNIGRID\_internal\engine\unigrid_app_win\unigrid_app_win.ctf" (echo    [O] engine\unigrid_app_win\unigrid_app_win.ctf) else (echo    [X] engine\unigrid_app_win\unigrid_app_win.ctf MISSING & set OK=0)
 if exist "packaging\dist\UNIGRID\_internal\EULA.txt" (echo    [O] EULA.txt) else (echo    [X] EULA.txt MISSING & set OK=0)
+REM OpenDSS engine (.dss import, 2026-12-03). No PyInstaller hook for it, so a missing
+REM file is silent - the app starts but every .dss fails. Look for the files by name.
+dir /s /b "packaging\dist\UNIGRID\_internal\_dss_capi*.pyd" >nul 2>&1 && (echo    [O] _dss_capi.pyd OpenDSS engine) || (echo    [X] _dss_capi.pyd MISSING & set OK=0)
+dir /s /b "packaging\dist\UNIGRID\_internal\*dss_capi.dll" >nul 2>&1 && (echo    [O] dss_capi.dll OpenDSS engine) || (echo    [X] dss_capi.dll MISSING & set OK=0)
+dir /s /b "packaging\dist\UNIGRID\_internal\_cffi_backend*.pyd" >nul 2>&1 && (echo    [O] _cffi_backend.pyd) || (echo    [X] _cffi_backend.pyd MISSING & set OK=0)
 if "%OK%"=="0" (
     echo [UNIGRID] something is missing - do NOT ship this
     exit /b 1

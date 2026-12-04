@@ -55,24 +55,60 @@ def _assemble_ac_case(case_name: str, ac_tables: dict[str, pd.DataFrame]) -> ACD
     return ACDCCase(case_name=case_name, mode=1.0, tables=tables)
 
 
+def _add_dclines(AC_gen: np.ndarray, dcl) -> np.ndarray:
+    """2단자 DC 선로를 MATPOWER `toggle_dcline` 처럼 양 끝 발전기 두 대로 옮긴다 (2026-12-04).
+
+    dcl 한 줄 = [from, to, status, PF(MW), VF, VT, LOSS0, LOSS1]  (MATPOWER `idx_dcline` 뜻 그대로).
+    MATPOWER `userfcn_dcline_ext2int` 와 같게
+      · from 버스에 P = −PF, to 버스에 P = PF − (LOSS0 + LOSS1·PF) 인 발전기
+      · 양 끝 버스를 PV 로 (slack 이면 slack 그대로) · 전압 설정값 VF · VT (나중에 붙인 것이 이김)
+      · 무효전력 한계는 끈다 — runpf 기본값 `pf.enforce_q_lims = 0` 과 같은 답 (사용자 12-04 「가」)
+    엔진은 버스 종류를 그 버스 발전기 운전모드의 평균으로 정한다(preprocess_AC_gen_ACDC.m)
+    → 같은 버스의 기존 발전기도 운전모드를 2 로 맞춘다.
+    """
+    dcl = np.asarray(dcl, float).reshape(-1, 8)
+    dcl = dcl[dcl[:, 2] > 0]
+    if not dcl.size:
+        return AC_gen
+    on = AC_gen[:, 8] == 1
+    slack = set(AC_gen[on & (AC_gen[:, 2] == 3), 0].tolist())
+    f, t, pf, vf, vt = dcl[:, 0], dcl[:, 1], dcl[:, 3], dcl[:, 4], dcl[:, 5]
+    pt = pf - (dcl[:, 6] + dcl[:, 7] * pf)
+    ends = [(b, -p, v) for b, p, v in zip(f, pf, vf)] + [(b, p, v) for b, p, v in zip(t, pt, vt)]
+    new = np.zeros((len(ends), AC_gen.shape[1]))
+    for k, (b, p, v) in enumerate(ends):
+        new[k, [0, 1, 2, 5, 7, 8, 9, 10]] = [b, 3, 3 if b in slack else 2, p * 1e6, v, 1, 100.0, 1e-6]
+        new[k, 11:15] = [1e12, -1e12, 1e12, -1e12]     # Q · P 한계 끔
+    out = np.vstack([AC_gen, new])
+    for b, _, v in ends:                               # 끝 버스: PV 로 · 전압은 나중 것
+        rows = out[:, 0] == b
+        if b not in slack:
+            out[rows & (out[:, 2] != 3), 2] = 2
+        out[rows, 7] = v
+    return out
+
+
 # =====================================================================
 #  MATPOWER  .m  →  ACDCCase
 # =====================================================================
 def matpower_to_case(m_path: str | Path) -> ACDCCase:
     """MATPOWER m-file을 읽어 UniGrid AC-only case로 변환한다.
 
-    mlapp MatpowerAConlyButton 로직 포팅. mpc.baseMVA/bus/gen/branch를
-    텍스트에서 파싱한다(파일을 실행하지 않음).
+    mlapp MatpowerAConlyButton 로직 포팅. mpc.baseMVA/bus/gen/branch를 얻는다.
+    2026-12-04 : 표만 긁던 것을 `mp_eval.run` 으로 바꿨다 — 표 뒤 단위 변환 코드
+    (배전 계통 24개)와 표 칸의 식(case533mt `50/3`)까지 MATPOWER 처럼 계산한다.
+    파일을 실행하지는 않고, 계산하지 않는 문장이 있으면 막는다.
     """
+    import mp_eval
     path = Path(m_path).expanduser().resolve()
     if not path.is_file():
         raise FileNotFoundError(f"MATPOWER 파일을 찾을 수 없습니다: {path}")
-    text = path.read_text(encoding="utf-8", errors="replace")
-
-    baseMVA = _mp_scalar(text, "baseMVA")
-    bus = _mp_matrix(text, "bus")
-    gen = _mp_matrix(text, "gen")
-    branch = _mp_matrix(text, "branch")
+    env = mp_eval.run(path.read_text(encoding="utf-8", errors="replace"))
+    for k in ("baseMVA", "bus", "gen", "branch"):
+        if k not in env or (k != "baseMVA" and np.size(env[k]) == 0):
+            raise ValueError(f"MATPOWER 파일에서 {k} 를 찾을 수 없습니다.")
+    baseMVA = float(env["baseMVA"])
+    bus, gen, branch = env["bus"], env["gen"], env["branch"]
 
     nbus = bus.shape[0]
     ngen = gen.shape[0]
@@ -127,6 +163,9 @@ def matpower_to_case(m_path: str | Path) -> ACDCCase:
     AC_gen[:, 12] = gen[:, 4] * 1e6          # Qmin
     AC_gen[:, 13] = gen[:, 8] * 1e6          # Pmax
     AC_gen[:, 14] = gen[:, 9] * 1e6          # Pmin
+    dcline = np.atleast_2d(np.asarray(env.get("dcline", np.zeros((0, 17))), float))
+    if dcline.size:                          # mpc.dcline (case_RTS_GMLC · SyntheticUSA) — toggle_dcline on 과 같게
+        AC_gen = _add_dclines(AC_gen, dcline[:, [0, 1, 2, 3, 7, 8, 15, 16]])
 
     # ---- AC Line Data (nline x 13) ----
     AC_Line = np.zeros((nline, 13))
@@ -160,40 +199,8 @@ def matpower_to_case(m_path: str | Path) -> ACDCCase:
     return _assemble_ac_case(path.name, ac_tables)
 
 
-# 🚨 **MATPOWER 파일은 두 가지 꼴이다** (2026-09-08).
-#   신판  `function mpc = case14`      →  `mpc.baseMVA = 100;`
-#   구판  `function [baseMVA, bus, …]` →  `baseMVA = 100;`      ← `mpc.` 이 없다
-# 여태 신판만 받아서, **구판인 `matacdc_case5_AC.m` 이 안 열렸다** — MatACDC 예제가
-# 통째로 막혀 있었다("MATPOWER 파일에서 mpc.baseMVA를 찾을 수 없습니다").
-# ⇒ `mpc.` 를 있어도 되고 없어도 되게 한다. 줄머리에 붙여 두어 주석 안의 글자나
-#    다른 변수(`nb = ...`)를 잘못 집지 않는다.
-_PFX = r"(?:^|\n)[ \t]*(?:mpc\.)?"
-
-
-def _mp_scalar(text: str, name: str) -> float:
-    m = re.search(_PFX + name + r"\s*=\s*([\d.eE+\-]+)\s*;", text)
-    if not m:
-        raise ValueError(f"MATPOWER 파일에서 {name} 를 찾을 수 없습니다.")
-    return float(m.group(1))
-
-
-def _mp_matrix(text: str, name: str) -> np.ndarray:
-    m = re.search(_PFX + name + r"\s*=\s*\[(.*?)\]\s*;", text, re.DOTALL)
-    if not m:
-        raise ValueError(f"MATPOWER 파일에서 {name} 행렬을 찾을 수 없습니다.")
-    rows = []
-    for chunk in re.split(r"[;\n]", m.group(1)):
-        chunk = re.sub(r"%.*", "", chunk).strip()   # 주석 제거
-        if not chunk:
-            continue
-        parts = [p for p in re.split(r"[,\s]+", chunk) if p]
-        rows.append([float(p) for p in parts])
-    if not rows:
-        raise ValueError(f"mpc.{name} 행렬이 비어 있습니다.")
-    width = max(len(r) for r in rows)
-    for r in rows:
-        r.extend([0.0] * (width - len(r)))          # 폭 불일치 방어(보통 동일)
-    return np.array(rows, dtype="float64")
+# (2026-12-04) 옛 정규식 읽기(_PFX · _mp_scalar · _mp_matrix)는 mp_eval.run 으로 바꿨다.
+#   구판 `baseMVA = 100;` · 신판 `mpc.baseMVA = 100;` 둘 다 mp_eval 이 이름의 mpc. 을 떼어 받는다 (09-08 matacdc_case5_AC.m).
 
 
 # =====================================================================
@@ -288,6 +295,20 @@ def psse_to_case(raw_path: str | Path) -> ACDCCase:
     def sec(name: str) -> list[str]:
         return sections.get(name, [])
 
+    # 🚨 2026-12-04 : DC · FACTS 장치가 들어 있으면 막는다.
+    #    예전에는 이 구역을 말없이 건너뛰어, 그 장치로만 이어진 버스가 끊긴 계통이 엔진에 들어가
+    #    「발산」 으로 끝났다(PSS/E 샘플 3w.raw · MATPOWER t_psse_case3.raw). 원인과 동떨어진 글이다.
+    #    FACTS 는 엔진에 없고, VSC · 다단자 DC 를 IC · DC 망으로 옮기는 변환도 아직 없다.
+    #    2단자 DC 는 MATPOWER psse2mpc 처럼 양 끝 발전기로 옮긴다(아래 _add_dclines · 12-04 사용자 「나」).
+    dev = {"VSC_DC_LINE": "VSC DC", "VOLTAGE_SOURCE_CONVERTER": "VSC DC",
+           "MULTI_TERMINAL_DC": "다단자 DC", "FACTS_DEVICE": "FACTS", "FACTS_CONTROL_DEVICE": "FACTS"}
+    found = [f"{dev[k]} ({len(v)}줄)" for k, v in sections.items() if k in dev and v]
+    if found:
+        raise ValueError(
+            f"'{path.name}' 에는 UNIGRID 가 아직 받지 않는 장치가 들어 있습니다 : {' · '.join(found)}.\n"
+            "이 장치를 빼고 읽으면 그 장치로 이어진 버스가 끊긴 다른 계통이 되므로 열지 않습니다.\n"
+            "AC 설비만 남긴 판을 만들거나, DC 쪽은 UNIGRID 엑셀의 IC · DC 시트로 넣어 여세요.")
+
     # ---- Bus: [BusID, BASKV, IDE, VM, VA, AREA, Vmin, Vmax] ----
     # 🚨 **버스 레코드의 칸 배치가 판마다 다르다** (2026-08-06 확인).
     #    rev ≤ 30 : I, NAME, BASKV, IDE, **GL, BL**, AREA, ZONE, VM, VA, OWNER
@@ -375,7 +396,8 @@ def psse_to_case(raw_path: str | Path) -> ACDCCase:
     br = np.array(br, dtype="float64").reshape(-1, 9)
 
     # ---- Transformer (2권선 + 3권선) ----
-    tr_list, tr3w_list = _psse_transformers(sec("TRANSFORMER"), baseMVA, active_ids)
+    base_kv = dict(zip(bus_all[:, 0].tolist(), bus_all[:, 1].tolist()))
+    tr_list, tr3w_list = _psse_transformers(sec("TRANSFORMER"), baseMVA, active_ids, base_kv)
 
     # ---- Base_dat ----
     Base_dat = np.array([[baseMVA, freq, 1.0, 0.95, 1.05, 0.0, 3.6e-2]])
@@ -453,6 +475,24 @@ def psse_to_case(raw_path: str | Path) -> ACDCCase:
         AC_gen[:, 13] = gen[:, 8] * 1e6
         AC_gen[:, 14] = gen[:, 9] * 1e6
 
+    # ---- 2단자 DC : 한 회선 = 3줄 (MATPOWER psse_convert_hvdc 와 같게) ----
+    #   1줄 MDC(2) · SETVL(4) · VSCHD(5) / 2줄 정류기 버스 IPR(1) / 3줄 인버터 버스 IPI(1)
+    #   P = |SETVL| (MDC 1, MW) · |SETVL|·VSCHD/1000 (MDC 2, A) · MDC 0 = 끔 · 손실 0 · 전압 설정값 = 그 버스 VM
+    t2 = sec("TWO_TERMINAL_DC")
+    dcl = []
+    vm = dict(zip(bus_all[:, 0].tolist(), bus_all[:, 3].tolist()))
+    for k in range(0, len(t2) - 2, 3):
+        a, r, i = _parse_line(t2[k]), _parse_line(t2[k + 1]), _parse_line(t2[k + 2])
+        mdc, setvl, vschd = _g(a, 2), abs(_g(a, 4)), _g(a, 5)
+        fb, tb = abs(_g(r, 1)), abs(_g(i, 1))
+        if not (is_active(fb) and is_active(tb)):
+            raise ValueError(f"'{path.name}' 의 2단자 DC 선로가 없는 버스({fb:g} · {tb:g})에 붙어 있습니다.")
+        p = setvl if mdc == 1 else setvl * vschd / 1000 if mdc == 2 else 0.0
+        dcl.append([fb, tb, float(mdc != 0), p, vm[fb], vm[tb], 0.0, 0.0])
+    if dcl:
+        AC_gen = _add_dclines(AC_gen, dcl)
+        ngen = AC_gen.shape[0]
+
     # ---- AC Line Data (선로 + 2권선 변압기) ----
     nline = br.shape[0]
     ntr = tr_list.shape[0]
@@ -501,7 +541,7 @@ def psse_to_case(raw_path: str | Path) -> ACDCCase:
     return _assemble_ac_case(path.name, ac_tables)
 
 
-def _psse_transformers(raw_tr, baseMVA, active_ids):
+def _psse_transformers(raw_tr, baseMVA, active_ids, base_kv=None):
     """TRANSFORMER 섹션 → (tr_list[nx11] 2권선, tr3w_list[nx30] 3권선 raw)."""
     tr_list, tr3w_list = [], []
     ii = 0
@@ -541,9 +581,18 @@ def _psse_transformers(raw_tr, baseMVA, active_ids):
                 R_s, X_s = r_pu * (baseMVA / sb), x_pu * (baseMVA / sb)
             else:                             # CZ = 2 — 권선 base pu
                 R_s, X_s = R12 * (baseMVA / sb), X12 * (baseMVA / sb)
-            tap = WINDV1
-            if CW == 2:
-                tap = WINDV1 / NOMV1 if NOMV1 > 0 else WINDV1
+            # 🚨 2026-12-04 : WINDV2(4번째 줄)를 안 읽어 탭 = WINDV1 이었다 — KPG193 raw 192대가
+            #    1.0094 대신 1.10 으로 들어감. MATPOWER psse_convert_xfmr.m 72 ~ 74행과 같게 고친다.
+            #    NOMV = 0 은 PSS/E 약속대로 버스 기준 kV (MATPOWER 는 처리 안 함).
+            v4 = _parse_line(raw_tr[ii + 3])
+            WINDV2, NOMV2 = _g(v4, 1), _g(v4, 2)
+            kf = (base_kv or {}).get(_g(v1, 1), NOMV1) or 1.0
+            kt = (base_kv or {}).get(_g(v1, 2), NOMV2) or 1.0
+            tap = WINDV1 / WINDV2 if WINDV2 > 0 else WINDV1
+            if CW in (2, 3):
+                tap *= kt / kf
+            if CW == 3:
+                tap *= (NOMV1 or kf) / (NOMV2 or kt)
             tr_list.append([_g(v1, 1), _g(v1, 2), R_s, X_s, 0.0, RATA1, RATB1, RATC1, STAT, tap, ANG1])
             ii += 4
         else:
@@ -821,6 +870,15 @@ def matacdc_to_case(ac_path: str | Path, dc_path: str | Path) -> ACDCCase:
     # ---- ACDC IC Data (n x 21) ----
     IC = _matacdc_ic(busdc, convdc, posdc, baseMVA, baseMVAdc)
 
+    # 🚨 MatACDC 와 같게 — 정전압 변환기가 이미 전압을 잡는 모선(PV · slack)에 붙으면 PQ · Q = 0 (2026-12-03).
+    #    MatACDC `runacdcpf.m` 226 ~ 237행이 이렇게 바꾸고 「Conflicting voltage control on bus …」 를 찍는다.
+    #    그대로 옮기면 발전기와 변환기가 같은 모선 전압을 잡게 되어 엔진이 막는다(case24 RTS-96 MTDC 의 bus 215 · 09-18 결정 = 입력에서 한 장치만).
+    btype = {int(b): int(t) for b, t in zip(bus[:, 0], bus[:, 1])}
+    confl = [i for i in range(IC.shape[0]) if IC[i, 2] == 2 and btype.get(int(IC[i, 0])) in (2, 3)]
+    for i in confl:
+        IC[i, 2] = 0.0                   # AC 제어모드 정전압 → PQ
+        IC[i, 8] = 0.0                   # Q_s = 0 (MatACDC 「PQ control without Q injections」)
+
     # ---- 부하 3종 ----
     AC_PLoad = np.column_stack([bus_ids, bus[:, 2] * 1e6])       # Pd [W]
     AC_QLoad = np.column_stack([bus_ids, bus[:, 3] * 1e6])       # Qd [Var]
@@ -842,7 +900,11 @@ def matacdc_to_case(ac_path: str | Path, dc_path: str | Path) -> ACDCCase:
         "AC_QLoad_dat": _mat(AC_QLoad),
         "DC_PLoad_dat": _mat(DC_PLoad),
     }
-    return ACDCCase(case_name=f"{ac_p.stem} + {dc_p.stem}", mode=0.0, tables=tables)
+    case = ACDCCase(case_name=f"{ac_p.stem} + {dc_p.stem}", mode=0.0, tables=tables)
+    # 화면이 알릴 글 (`app.py` `_matacdc_note`) — 무엇을 바꿨는지 사용자가 알아야 한다
+    case.notes = [f"AC 버스 {int(IC[i, 0])} 의 변환기 (DC 버스 {int(IC[i, 1])}) : 그 버스의 발전기가 이미 전압을 잡아 "
+                  "정전압 → PQ · Q = 0 으로 옮김 (MatACDC 와 같은 처리)" for i in confl]
+    return case
 
 
 def _read_m(path: Path) -> str:
