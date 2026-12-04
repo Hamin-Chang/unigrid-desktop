@@ -330,6 +330,48 @@ def win_runtime_dirs(env: dict | None = None,
     return ok, bad
 
 
+# mwpython(R2024b)이 받는 Python 판 · 맥에서 Python 이 흔히 깔리는 자리
+_MW_PY_VERS = ("3.12", "3.11", "3.10", "3.9")
+_MAC_PY_DIRS = ("/opt/homebrew/bin", "/usr/local/bin",
+                "/Library/Frameworks/Python.framework/Versions/Current/bin", "/usr/bin")
+
+
+def mac_python_env(env: dict | None = None) -> tuple[dict, str | None]:
+    """맥 : mwpython 이 쓸 Python 을 앱이 골라 **PYTHONHOME** 으로 넘긴다 → (환경, 한 일 한 줄).
+
+    🚨 2026-12-04 : Finder · Dock 으로 켠 앱은 PATH 가 `/usr/bin:/bin:/usr/sbin:/sbin` 뿐이다.
+       mwpython 은 그 PATH 에서 `/usr/bin/python3`(Xcode 도구 Python 3.9 로 넘겨 주는 대리 파일)를
+       고르고 PYTHONHOME 을 `/usr` 로 잡아 「Could not load libpython3.9.dylib」 로 멈췄다.
+       터미널에서 켜면 PATH 에 homebrew 가 있어 가려졌다.
+       → mwpython 과 같은 순서(판 높은 것 먼저)로 찾되, 찾은 Python 에게 실제 설치 자리
+         (`sys.base_prefix`)를 물어 그 값을 넘긴다. 대리 파일도 진짜 자리로 바뀐다.
+    PYTHONHOME · VIRTUAL_ENV 가 이미 있거나 못 찾으면 환경을 그대로 돌려준다(mwpython 이 제 방식대로).
+    """
+    import subprocess
+    env = dict(os.environ if env is None else env)
+    if platform.system() != "Darwin" or env.get("PYTHONHOME") or env.get("VIRTUAL_ENV"):
+        return env, None
+    dirs = [d for d in (env.get("PATH") or "").split(os.pathsep) if d] + list(_MAC_PY_DIRS)
+    seen: set[str] = set()
+    for name in [f"python{v}" for v in _MW_PY_VERS] + ["python3"]:
+        for d in dirs:
+            exe = Path(d) / name
+            if str(exe) in seen or not exe.is_file():
+                continue
+            seen.add(str(exe))
+            try:
+                out = subprocess.run([str(exe), "-c", "import sys;print(sys.base_prefix);"
+                                      "print('%d.%d' % sys.version_info[:2])"],
+                                     capture_output=True, text=True, timeout=15).stdout.split("\n")
+                home, ver = Path(out[0].strip()), out[1].strip()
+            except Exception:
+                continue
+            if ver in _MW_PY_VERS and (home / "bin" / f"python{ver}").is_file():
+                env["PYTHONHOME"] = str(home)
+                return env, f"mwpython 이 쓸 Python = {exe} → PYTHONHOME {home}"
+    return env, None
+
+
 def ensure_runtime_on_path(env: dict | None = None,
                            roots: list[Path] | None = None) -> str | None:
     """엔진을 부르기 **전에** PATH 를 손본다. 한 일을 한 줄로 돌려준다(안 했으면 None).

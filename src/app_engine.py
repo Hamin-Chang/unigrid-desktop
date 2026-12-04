@@ -869,10 +869,12 @@ class _Worker:
         # 자리를 못 찾으면 engine_path 가 EngineNotFound(안내문을 들고 있음)를 던진다.
         # 부르는 쪽(app.py)이 그것을 받아 안내 대화상자로 띄운다.
         self.exe = str(mwpython or engine_path.find_mwpython())
+        # Finder 로 켠 앱은 PATH 가 짧아 mwpython 이 Python 을 잘못 고른다 → 앱이 골라 넘긴다 (12-04)
+        env, self.py_note = engine_path.mac_python_env()
         self.proc = subprocess.Popen(
             [self.exe, str(paths.worker_py()), "--serve"],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE, text=True, bufsize=1,
+            stderr=subprocess.PIPE, text=True, bufsize=1, env=env,
         )
         # 준비 신호를 기다린다 (Runtime 기동)
         ans = self._read_reply()
