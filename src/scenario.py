@@ -74,6 +74,9 @@ SWITCHES: dict[str, Switch] = {
     #   v14/functions/preprocess_DCDC_conv.m:48-49 — conv.mode = 10열 · status = mode > 0
     #   ⚠️ DC/DC 는 따로 된 Status 열이 없다. **운전모드가 0이면 꺼진 것**으로 친다.
     #      그래서 다시 켤 때 1이 아니라 **끄기 전 모드 값**을 되살려야 한다(on=None).
+    "LCC_dat": Switch(
+        "LCC_dat", 5, 0.0, 1.0, (3, 4), ("AC 버스", "DC 버스"), "LCC", two_sided=True),
+    #   preprocess_LCC.m — 상태가 1 인 줄만 남긴다 (2026-12-11 · 꺼진 LCC = LCC 없는 답 확인)
 }
 
 # 🚨 엑셀에 칸은 있는데 **믿을 수 없는 것.** 끄는 시늉만 하거나, 계통에 따라 되기도 하고 안 되기도 한다.
@@ -363,6 +366,7 @@ def _groups(case: Any, changes: Sequence[Change] = ()) -> list[set]:
         ("DC_Line_dat", 1, 2, ("DC", "DC"), 7, 0.0),
         ("IC_dat", 0, 1, ("AC", "DC"), 15, 0.0),
         ("DCDC_Conv_dat", 0, 1, ("DC", "DC"), 9, 0.0),
+        ("LCC_dat", 3, 4, ("AC", "DC"), 5, 0.0),
     )
     for key, ci, cj, (si, sj), cs, off in EDGES:
         arr = _values(live, key)

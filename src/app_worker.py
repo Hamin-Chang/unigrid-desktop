@@ -89,6 +89,12 @@ def _matrix(values: list) -> Any:
     return matlab.double(values)
 
 
+def _lcc_args(tables: dict) -> list:
+    """켜진 LCC 가 있을 때만 LCC 표를 덧붙인다 — 없으면 예전 그대로 부른다(옛 엔진에서도 돈다)."""
+    rows = tables.get("LCC_dat") or []
+    return [_matrix(rows)] if any(len(r) > 5 and r[5] == 1 for r in rows) else []
+
+
 def _row(values: Any) -> Any:
     """버스 번호 목록을 MATLAB 한 줄짜리로. 비었으면 빈 배열(= 전부)."""
     if not values:
@@ -186,7 +192,7 @@ def solve_one(app: Any, in_path: str, out_path: str, method: str = "nr") -> None
             case["case_name"], float(case["mode"]), *args, nargout=1
         )
     else:
-        args = [_matrix(tables[name]) for name in TABLE_ORDER]
+        args = [_matrix(tables[name]) for name in TABLE_ORDER] + _lcc_args(tables)
         result = app.runpf_unigrid_app(
             case["case_name"], float(case["mode"]), *args, nargout=1
         )

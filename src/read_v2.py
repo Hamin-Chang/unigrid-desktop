@@ -39,6 +39,7 @@ TABLE_OF_SHEET = {
     "AC P Consume Data": "AC_PLoad_dat",
     "AC Q Consume Data": "AC_QLoad_dat",
     "DC P Consume Data": "DC_PLoad_dat",
+    "ACDC LCC Data": "LCC_dat",
 }
 
 

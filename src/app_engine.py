@@ -76,7 +76,15 @@ COLUMNS: dict[str, dict[int, list[str]]] = {
              "TransfoLoss_P[MW]", "TransfoLoss_Q[MVAR]", "ReactorLoss_P[MW]",
              "ReactorLoss_Q[MVAR]", "VSCLoss_P[MW]"],
     },
+    # LCC (2026-12-11 · 엔진 v18). 각 = 정류기 점호각 · 인버터 소호각, P·Q 는 AC 모선으로 들어가는 쪽이 +
+    "LCC": {
+        12: ["LCC", "Link", "Role", "BusAC", "BusDC", "State", "Warn", "I[kA]",
+             "V_DC[kV]", "Angle[deg]", "P_AC[MW]", "Q_AC[MVAR]"],
+    },
 }
+
+# 「LCC」 표의 State 번호 → 엔진이 쓰는 상태 이름 (`runpf_unigrid_app.m` 의 lcc_tables 와 짝)
+LCC_STATE = {1: "order", 2: "CIA", 3: "Imax", 4: "CV", 5: "CEA", 6: "beta", 7: "Imin"}
 
 
 def _as_flag(v):
@@ -143,6 +151,7 @@ class Solution:
     VSC_bus_all: np.ndarray = field(default_factory=lambda: np.zeros((0, 0, 0)))
     VSC_grid_all: np.ndarray = field(default_factory=lambda: np.zeros((0, 0, 0)))
     VSC_power_all: np.ndarray = field(default_factory=lambda: np.zeros((0, 0, 0)))
+    LCC: np.ndarray = field(default_factory=lambda: np.zeros((0, 0, 0)))   # LCC x 열 x 시간 (2026-12-11)
     # 탭 자동 조정 결과 (2026-08-13, §7 5단계 A1). 한 줄 = 조정 걸린 변압기 1대, 열 5개:
     #   [선로번호, 제어버스, 목표전압, 최종탭, 살아있나]
     #   ⚠️ **살아있나 = 0 이면 목표를 못 맞춘 것**(탭이 한계에 걸려 놓아줬다).
@@ -285,6 +294,8 @@ def solve(case: Any, *, mwpython: str | Path | None = None,
     """
     global _solve_count
     t0 = time.perf_counter()
+    from load_case import check_lcc
+    check_lcc(case.tables.get("LCC_dat"), case.mode)    # 앱에서 값을 고친 뒤에도 여기서 본다
     if method == "gs":
         raw = _gs_solve_all_times(case, mwpython)
     else:
@@ -302,7 +313,22 @@ def solve(case: Any, *, mwpython: str | Path | None = None,
                            for k, v in case.tables.items()}
     except Exception:
         sol.case_tables = {}
+    _lcc_beta_to_cea(sol.LCC, sol.case_tables.get("LCC_dat"))
     return sol
+
+
+def _lcc_beta_to_cea(lcc, table) -> None:
+    """소호각이 최솟값인 인버터의 상태 beta 를 CEA 로 바꾼다 — 표시 이름만 (2026-12-11 사용자).
+
+    링크 인버터는 전류가 정류기 지령과 같은 점에서 도는 것이 보통인데, 거기서 CEA 와 beta 가
+    만나 값이 같다. 엔진은 반올림 차이로 둘 중 하나를 고르므로, 같은 계통의 두 인버터가
+    다르게 움직이는 것처럼 보인다. 소호각이 최솟값보다 크면(진짜 beta) 그대로 둔다.
+    """
+    if not lcc.size or table is None:
+        return
+    gmin = table[table[:, 5] == 1][:, 18]               # 켜진 LCC 의 gamma_min [deg] · sol.LCC 와 같은 차례
+    hit = (lcc[:, 5] == 6) & (np.abs(lcc[:, 9] - gmin[:, None]) < 1e-3)
+    lcc[:, 5][hit] = 5
 
 
 def _freq_to_hz(sol) -> None:
@@ -955,6 +981,9 @@ def _run_in_process(case: Any, method: str = "nr") -> dict[str, Any]:
                  "DC_PLoad_dat")
         args = [matlab.double(payload["tables"][k]) if payload["tables"][k]
                 else matlab.double([]) for k in order]
+        lcc = payload["tables"].get("LCC_dat") or []
+        if any(len(r) > 5 and r[5] == 1 for r in lcc):     # 켜진 LCC 가 있을 때만(app_worker._lcc_args 와 같다)
+            args.append(matlab.double(lcc))
         _so, _se = _mat_streams()
         if method == "gs":
             gs_order = ("Base_dat", "AC_Bus_dat", "AC_Line_dat", "AC_gen_dat",
@@ -1174,6 +1203,7 @@ def _build(raw: dict[str, Any], seconds: float) -> Solution:
         VSC_bus_all=cube("VSC_bus_all"),
         VSC_grid_all=cube("VSC_grid_all"),
         VSC_power_all=cube("VSC_power_all"),
+        LCC=cube("LCC_all"),
         vsc_ideal=_as_flag(raw.get("isVSC_ideal")),
         converged=bool(float(raw.get("converged", 0))),
         iters=int(float(raw.get("iter_count", 0))),

@@ -127,6 +127,9 @@ def load_acdc_case(excel_path: str | Path) -> ACDCCase:
     if _looks_v2(available):
         return _load_v2(path, available)
 
+    if "ACDC LCC Data" in available:
+        raise ValueError("ACDC LCC Data 시트는 새 서식(v2) 파일에서만 읽습니다.")
+
     mode = _read_mode(path)
 
     tables: dict[str, pd.DataFrame] = {}
@@ -190,7 +193,62 @@ def load_case(path: str | Path) -> ACDCCase:
             f"지원하지 않는 입력 형식입니다: '{ext}'. .xlsx / .xls / .m / .raw / .dss 만 지원합니다."
         )
     case.tables["DC_Bus_dat"] = dc_bus_8(case.tables.get("DC_Bus_dat", pd.DataFrame()))
+    check_lcc(case.tables.get("LCC_dat"), case.mode)
     return case
+
+
+# LCC 표의 칸(0부터) → 화면 이름. `check_lcc` 가 쓴다.
+_LCC_COL = {2: "Role", 3: "From (AC)", 4: "To (DC)", 5: "Status", 6: "Control Mode",
+            7: "I set-point", 8: "P set-point", 9: "V_DC reference", 10: "Current margin",
+            11: "Bridges", 12: "X_c", 13: "T (valve/AC)", 17: "alpha_min", 18: "gamma_min",
+            28: "Droop m"}
+_LCC_ALWAYS = (2, 3, 4, 5, 6, 11, 12, 13)
+_LCC_BY_MODE = {0: (7,), 1: (8,), 3: (9,), 4: (7, 9, 28)}     # CC · CP · CV · Droop
+
+
+def check_lcc(frame: pd.DataFrame | None, mode: float = 0.0) -> None:
+    """LCC 표에 꼭 있어야 할 칸이 비었으면 어느 LCC 의 무엇인지 말하고 막는다 (2026-12-11).
+
+    엔진은 빈칸을 거의 안 가려서(Droop 과 링크가 아닌 인버터의 CC 만 막는다) NaN 이 그대로
+    계산에 들어간다. 짝이 안 맞는 링크 · 없는 모선 번호 · 못 쓰는 모드는 엔진이 막으므로 여기서 안 본다.
+    """
+    if frame is None or frame.size == 0:
+        return
+    a = frame.to_numpy(dtype=float)
+    a = np.pad(a, ((0, 0), (0, max(0, 30 - a.shape[1]))), constant_values=np.nan)
+    a = a[~np.isnan(a).all(axis=1)]                    # 「데이터 없음」 NaN 줄
+    if not len(a):
+        return
+    if np.isnan(a[:, 0]).all():
+        raise ValueError("ACDC LCC Data 시트의 열 이름이 앱 서식과 다릅니다 (첫 열은 'LCC #' 입니다).")
+    if mode != 0 and (a[:, 5] == 1).any():
+        raise ValueError("LCC 는 AC/DC 혼합 계통(Mode 0)에서만 계산합니다.")
+    bad = []
+    for i, r in enumerate(a, 1):
+        if r[5] == 0:                                  # 꺼진 LCC
+            continue
+        who = f"LCC {r[0]:g}" if np.isfinite(r[0]) else f"LCC 표 {i}번째 줄"
+        rec, md = r[2] == 0, r[6]
+        link = np.isfinite(r[1]) and r[1] != 0
+        if md == 2:
+            bad.append(f"{who} : Control Mode 2 는 쓰지 않습니다. 인버터 CC 는 0 으로 적습니다.")
+            continue
+        need = list(_LCC_ALWAYS) + [17 if rec else 18]
+        if np.isfinite(md) and not (link and not rec and md == 0):   # 링크 인버터 CC 는 지령이 없다
+            need += _LCC_BY_MODE.get(int(md), ())
+        if link and not rec:
+            need.append(10)
+        miss = [_LCC_COL[c] for c in need if not np.isfinite(r[c])]
+        if miss:
+            bad.append(f"{who} : 비어 있는 칸 — {', '.join(miss)}")
+    on = a[a[:, 5] == 1]
+    for k in np.unique(on[np.isfinite(on[:, 1]) & (on[:, 1] != 0), 1]):
+        role = sorted(on[on[:, 1] == k, 2])
+        if role != [0, 1]:
+            bad.append(f"링크 {k:g} : 켜진 정류기 {role.count(0)}대 · 인버터 {role.count(1)}대 — "
+                       "한 대씩이어야 합니다. 링크를 끄려면 둘 다 끕니다.")
+    if bad:
+        raise ValueError("ACDC LCC Data 시트를 확인해 주십시오.\n  " + "\n  ".join(bad))
 
 
 def dc_bus_8(frame: pd.DataFrame) -> pd.DataFrame:

@@ -64,7 +64,7 @@ def _loads(sol, t, cap=16):
 def _topo(sol):
     gk = T.build_graph(sol)
     n = dict(n_ac=sum(k == "AC" for k in gk.kind), n_dc=sum(k == "DC" for k in gk.kind),
-             n_icn=sum(k == "IC" for _a, _b, k in gk.edges), topo=None)
+             n_icn=sum(k == "IC" for _a, _b, k in gk.edges), n_lcc=len(gk.lcc), topo=None)
     if len(gk.keys) <= TOPO_MAX:
         n["topo"] = dict(nodes=[[gk.label[i], gk.kind[i]] for i in range(len(gk.keys))],
                          edges=[[a, b, k] for a, b, k in gk.edges])
@@ -520,9 +520,9 @@ function loadBars(id,rows,n=10){
 function topoChart(id){if(!D.topo)return;const ch=chart(id),col=k=>k=='DC'?'#7fb2e5':k=='AC'?'#ef7f7f':'#b9bec8';
   ch.setOption({series:[{type:'graph',layout:'force',roam:true,force:{repulsion:38,edgeLength:16,gravity:.12},symbolSize:6,
     data:D.topo.nodes.map(([lab,k])=>({name:lab,itemStyle:{color:col(k)}})),
-    links:D.topo.edges.map(([a,b,k])=>({source:a,target:b,lineStyle:{color:k=='IC'?'#c9a0ff':(DK?'#4a4f5a':'#cfd4dc'),type:k=='IC'?'dashed':'solid',width:1.2}})),
+    links:D.topo.edges.map(([a,b,k])=>({source:a,target:b,lineStyle:{color:k=='IC'?'#c9a0ff':k=='REC'||k=='INV'?'#5fbf9f':(DK?'#4a4f5a':'#cfd4dc'),type:k=='IC'?'dashed':'solid',width:1.2}})),
     label:{show:false},emphasis:{focus:'adjacency',label:{show:true,fontSize:12.5,color:C.text}}}]});stop(id)}
-function parts(){return [`AC ${D.n_ac}`].concat(D.n_dc?[`DC ${D.n_dc}`]:[]).concat(D.n_icn?[`IC ${D.n_icn}`]:[]).join(' · ')}
+function parts(){return [`AC ${D.n_ac}`].concat(D.n_dc?[`DC ${D.n_dc}`]:[]).concat(D.n_icn?[`IC ${D.n_icn}`]:[]).concat(D.n_lcc?[`LCC ${D.n_lcc}`]:[]).join(' · ')}
 """
 
 
@@ -813,6 +813,16 @@ function box(){const P=G.layouts[LAY];let x0=Infinity,x1=-Infinity,y0=Infinity,y
     s=Math.min(W/dw,H/dh),w=dw*s,h=dh*s;
   return {left:PAD.l+(W-w)/2,top:PAD.t+(H-h)/2,width:w,height:h}}
 addEventListener('resize',()=>ch.setOption({series:[box()]}));
+// LCC (2026-12-11) — 초록 선 + 네모 안 사이리스터 + REC(정류기) · INV(인버터). 선은 전력이 가는 쪽으로 이어져 있다(앞 → 뒤).
+// ECharts 는 선 위 글을 선을 따라 눕히되 거꾸로 서지 않게 돌린다 → 선이 왼쪽으로 가면 그림을 좌우로 뒤집어 방향을 맞춘다.
+const isLcc=e=>e[2]==='REC'||e[2]==='INV', LC=DK?'#4cc9a0':'#0f7a5a', back=e=>G.layouts[LAY][e[1]][0]<G.layouts[LAY][e[0]][0];
+const thy=left=>'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 22 22"><g${left?' transform="matrix(-1 0 0 1 22 0)"':''} stroke="${LC}" stroke-width="1.6"><rect x="1.5" y="1.5" width="19" height="19" fill="${C.surface}"/><path d="M2 11H20M15.8 6.6V15.4"/><path d="M6.4 6.8V15.2L15 11Z" fill="${LC}"/></g></svg>`);
+const links=()=>G.edges.map((e,i)=>{const ic=e[2]=='IC',lcc=isLcc(e),w=ic||lcc?1.6:(L[i]!=null?1.2+Math.min(L[i],150)/40:1.2),c=ic?'#a77bd9':lcc?LC:heat(L[i]);
+  return {source:String(e[0]),target:String(e[1]),
+    lineStyle:i===FE?{color:L[i]>100?D.amb:lcc?LC:C.text,width:w+4,type:ic?'dashed':'solid',opacity:1,shadowBlur:14,shadowColor:L[i]>100?D.amb:C.text}
+      :{color:c,width:w,type:ic?'dashed':'solid',opacity:1},
+    ...(lcc?{label:{show:true,position:'middle',distance:0,verticalAlign:'middle',formatter:'{t| }\n{i|}\n{t|'+e[2]+'}',rich:{
+      i:{width:22,height:22,backgroundColor:{image:thy(back(e))}},t:{color:LC,fontSize:10.5,fontWeight:700,lineHeight:14,align:'center'}}}}:{})}});
 // 강조한 것을 가운데로 · 조금 확대
 const mid=()=>{const P=G.layouts[LAY],k=FN>=0?[FN]:ENDS;return [k.reduce((s,i)=>s+P[i][0],0)/k.length*1000,k.reduce((s,i)=>s+P[i][1],0)/k.length*1000]};
 ch.setOption({animationDurationUpdate:300,
@@ -823,10 +833,7 @@ ch.setOption({animationDurationUpdate:300,
       return `${G.nodes[e[0]][0]} — ${G.nodes[e[1]][0]}<br>${e[2]}${v!=null?`<br>부하율 <b>${v} %</b>`:''}`}
       const n=G.nodes[p.dataIndex],v=VM[p.dataIndex];return `<b>${n[1]} ${n[0]}</b>${n[3]?' · slack':''}${v!=null?`<br>전압 ${v.toFixed(4)} pu`:''}${BAD.has(p.dataIndex)?'<br><b style="color:'+D.amb+'">한계 넘음</b>':''}`}},
   series:[{type:'graph',layout:'none',roam:true,draggable:true,scaleLimit:{min:.4,max:8},...box(),data:nodes(),
-    links:G.edges.map((e,i)=>{const w=e[2]=='IC'?1.6:(L[i]!=null?1.2+Math.min(L[i],150)/40:1.2),c=e[2]=='IC'?'#a77bd9':heat(L[i]);
-      return {source:String(e[0]),target:String(e[1]),
-        lineStyle:i===FE?{color:L[i]>100?D.amb:C.text,width:w+4,type:e[2]=='IC'?'dashed':'solid',opacity:1,shadowBlur:14,shadowColor:L[i]>100?D.amb:C.text}
-          :{color:c,width:w,type:e[2]=='IC'?'dashed':'solid',opacity:1}}}),
+    links:links(),
     emphasis:{focus:'adjacency',label:{show:true,color:C.text}}}]});
 if(FN>=0||FE>=0){ch.setOption({series:[{center:mid(),zoom:1.6}]});
   // 처음에 이웃만 밝게 (+ 버스면 값 말풍선) — 마우스가 움직이면 풀리지만 위 크기 · 테두리 강조는 남는다
@@ -837,7 +844,7 @@ if(FN>=0||FE>=0){ch.setOption({series:[{center:mid(),zoom:1.6}]});
 const NAME={spread:'퍼짐',layered:'층'};
 function bar(){const b=document.getElementById('lay');b.innerHTML='';for(const k of ['spread','layered']){if(!G.layouts[k])continue;
   const x=document.createElement('button');x.textContent=NAME[k];x.style.cssText=`border:0;border-radius:7px;padding:4px 12px;font:600 12px inherit;cursor:pointer;background:${k===LAY?C.text:'transparent'};color:${k===LAY?C.surface:C.muted}`;
-  x.onclick=()=>{if(k===LAY)return;LAY=k;G.layout=k;ch.setOption({series:[Object.assign({data:nodes()},box(),FN>=0||FE>=0?{center:mid()}:{})]});bar();send('topo:layout:'+k)};b.append(x)}
+  x.onclick=()=>{if(k===LAY)return;LAY=k;G.layout=k;ch.setOption({series:[Object.assign({data:nodes(),links:links()},box(),FN>=0||FE>=0?{center:mid()}:{})]});bar();send('topo:layout:'+k)};b.append(x)}
   document.getElementById('reset').style.opacity=G.moved&&G.moved[LAY]?1:.45}
 bar(); document.getElementById('reset').onclick=()=>send('topo:reset:'+LAY);
 // 끌기 — 놓으면 그 배치의 자리 전부를 알린다(앱이 계통마다 · 배치마다 기억한다). 거의 안 움직였으면 누른 것이다.
@@ -846,7 +853,8 @@ ch.on('mousedown',p=>{down=p.dataType==='node'||p.dataType==='edge'?{t:p.dataTyp
 ch.getZr().on('mouseup',e=>{if(!down)return;const d=down;down=null;const far=Math.hypot(e.offsetX-d.x,e.offsetY-d.y)>4;
   if(d.t==='node'&&far){const data=ch.getModel().getSeriesByIndex(0).getData();
     G.layouts[LAY]=G.nodes.map((_,i)=>{const q=data.getItemLayout(i);return [+(q[0]/1000).toFixed(4),+(q[1]/1000).toFixed(4)]});
-    G.moved=G.moved||{};G.moved[LAY]=true;bar();send('topo:move:'+LAY+':'+JSON.stringify(G.layouts[LAY]))}
+    G.moved=G.moved||{};G.moved[LAY]=true;bar();send('topo:move:'+LAY+':'+JSON.stringify(G.layouts[LAY]));
+    if(G.edges.some(isLcc))ch.setOption({series:[{data:nodes(),links:links(),...box()}]})}
   else if(!far)send(d.t==='node'?'topo:bus:'+d.i:'topo:edge:'+d.i)});
 """
 

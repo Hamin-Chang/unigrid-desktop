@@ -33,6 +33,7 @@ POS = "pos"              # 0 보다 커야 한다
 NONNEG = "nonneg"        # 0 이상
 FREE = "free"            # 아무 실수나
 SHARE = "share"          # 0~1 (부하 나눔 비율)
+LCC_MODE = "lcc_mode"    # LCC 운전 모드 — 0 · 1 · 3 · 4
 
 # 짝이 되는 한계 — (아래 칸, 위 칸)
 PAIRS = {
@@ -78,6 +79,11 @@ RULES = {
         3: SHARE, 4: SHARE, 5: SHARE, 6: SHARE, 7: SHARE, 8: SHARE,
         9: FREE, 10: FREE, 11: POS, 12: FREE, 13: POS, 14: POS, 15: POS, 16: INT,
     },
+    "LCC_dat": {      # 엔진 30자리 (2026-12-11) — 이름은 format_v2 의 ACDC LCC Data
+        0: INT_POS, 1: INT_POS, 2: FLAG, 3: BUS_AC, 4: BUS_DC, 5: FLAG, 6: LCC_MODE,
+        7: POS, 8: POS, 9: POS, 10: NONNEG, 11: INT_POS, 12: POS, 13: POS,
+        17: NONNEG, 18: NONNEG, 27: POS, 28: POS, 29: NONNEG,
+    },
     "DC_Bus_dat": {   # 8열 (앱 2.3): Bus | Z_p | I_p | P_p | V0 | V_base | VM min | VM max
         0: BUS_DC, 1: SHARE, 2: SHARE, 3: SHARE, 4: POS, 5: POS, 6: POS, 7: POS,
     },
@@ -102,6 +108,7 @@ IDENT = {
     "DC_gen_dat":    {0: "발전기가 붙는 버스"},
     "IC_dat":        {0: "변환기의 AC 버스", 1: "변환기의 DC 버스"},
     "DCDC_Conv_dat": {0: "DC/DC 의 한쪽 버스", 1: "DC/DC 의 다른 쪽 버스"},
+    "LCC_dat":       {0: "LCC 번호", 1: "링크 번호", 2: "정류기 · 인버터", 3: "LCC 의 AC 버스", 4: "LCC 의 DC 버스"},
     "AC_Bus_dat":    {0: "버스 번호"},
     "DC_Bus_dat":    {0: "버스 번호"},
 }
@@ -161,6 +168,8 @@ def check(case, table: str, col: int, value: float) -> str:
         return "" if value > 0 else "0 보다 커야 합니다."
     if rule == NONNEG:
         return "" if value >= 0 else "0 이상이어야 합니다."
+    if rule == LCC_MODE:
+        return "" if value in (0, 1, 3, 4) else "0 = CC · 1 = CP(정류기만) · 3 = CV · 4 = Droop 중 하나여야 합니다."
     if rule == SHARE:
         return "" if 0 <= value <= 1 else "0 과 1 사이여야 합니다."
     return ""

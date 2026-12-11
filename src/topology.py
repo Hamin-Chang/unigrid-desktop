@@ -40,6 +40,12 @@ import numpy as np
 # 버스에 딱 붙이는 게 불가능했고, 크기를 바꾸면 뭉개졌다.
 
 
+# LCC 를 잇는 선의 종류 (2026-12-11). REC = 정류기 · INV = 인버터.
+# 선의 앞 점 → 뒷 점이 **전력이 가는 쪽**이다(정류기는 AC → DC, 인버터는 DC → AC).
+LCC_KINDS = ("REC", "INV")
+CONV_KINDS = ("IC",) + LCC_KINDS        # AC 구역과 DC 구역을 잇는 변환기
+
+
 def _tab(sol, name):
     """케이스 입력 표 하나를 2차원 배열로. 없으면 빈 배열."""
     a = sol.case_tables.get(name)
@@ -69,6 +75,7 @@ class Graph:
         self.has_load = []      # 부하가 걸린 버스인가
         self.is_slack = []      # 기준(slack) 버스인가
         self.edges = []         # (점번호, 점번호, 종류)
+        self.lcc = {}           # LCC 선 번호 → `sol.LCC` 의 몇째 줄
 
     def index(self, key):
         try:
@@ -168,6 +175,14 @@ def build_graph(sol):
             i, j = a_of(r[0]), d_of(r[1])
             if i is not None and j is not None:
                 g.edges.append((i, j, "IC"))
+
+    LC = _tab(sol, "LCC_dat")                 # 3열 = 역할(0 정류기) · 4·5열 = AC·DC 버스 · 6열 = 상태
+    if LC.size and LC.shape[1] >= 6:
+        for k, r in enumerate(LC[LC[:, 5] == 1]):
+            i, j = a_of(r[3]), d_of(r[4])
+            if i is not None and j is not None:
+                g.lcc[len(g.edges)] = k
+                g.edges.append((i, j, "REC") if r[2] == 0 else (j, i, "INV"))
 
     CV = _tab(sol, "DCDC_Conv_dat")
     if CV.size and CV.shape[1] >= 10:
@@ -374,6 +389,8 @@ def edge_label(g, edge_index):
     """선(edge) 을 부를 이름 — 'AC 3–7 선로' 꼴. 없는 번호면 노드 키로."""
     a, b, kind = g.edges[edge_index]
     side = "DC" if g.kind[a] == "DC" and g.kind[b] == "DC" else "AC"
+    if kind in LCC_KINDS:
+        side = "LCC"
     na, nb = _busno(g.keys[a]), _busno(g.keys[b])
     if na is not None and nb is not None:
         return f"{side} {na}–{nb} 선로"
@@ -433,6 +450,13 @@ def ic_series(g, sol, edge_index):
     못 그리면 None — 그때는 `ic_facts` 의 표로 돌아간다.
     """
     a, b, kind = g.edges[edge_index]
+    if edge_index in g.lcc:                    # LCC 는 값이 따로 온다 (2026-12-11)
+        if sol.LCC.shape[0] <= g.lcc[edge_index] or sol.LCC.shape[2] <= 1:
+            return None
+        r, cols = sol.LCC[g.lcc[edge_index]], sol.cols("LCC")
+        return (list(range(1, r.shape[1] + 1)),
+                {"P [MW]": [float(v) for v in r[cols.index("P_AC[MW]")]],
+                 "Q [MVAr]": [float(v) for v in r[cols.index("Q_AC[MVAR]")]]}, None)
     if kind != "IC":
         return None
     ai, di = (a, b) if g.kind[a] != "DC" else (b, a)
@@ -509,6 +533,8 @@ def ic_facts(g, sol, edge_index, t=0):
        값이 앱까지 온다. 그 전에는 첫 시각뿐이라 표밖에 못 그렸다.
     """
     a, b, kind = g.edges[edge_index]
+    if edge_index in g.lcc:
+        return lcc_facts(sol, g.lcc[edge_index], t)
     if kind != "IC":
         return None
     ai, di = (a, b) if g.kind[a] != "DC" else (b, a)
@@ -546,6 +572,28 @@ def ic_facts(g, sol, edge_index, t=0):
         if n < len(lim):
             out.append(("한계", {0: "안 걸림", 2: "용량곡선(S_N) 도달",
                                  3: "전류한계 도달"}.get(int(lim[n]), "?")))
+    return out
+
+
+def lcc_facts(sol, k, t=0):
+    """LCC 한 대의 지금 값 → [(이름, 값)] (2026-12-11). P · Q 는 AC 버스로 들어가는 쪽이 +."""
+    tbl = sol.at("LCC", t)
+    if k >= len(tbl):
+        return None
+    v = dict(zip(sol.cols("LCC"), tbl[k]))
+    rec = v["Role"] == 0
+    import app_engine
+    out = [("LCC", f"{v['LCC']:g} · {'정류기' if rec else '인버터'}"),
+           ("AC 버스", f"{v['BusAC']:g}"), ("DC 버스", f"{v['BusDC']:g}"),
+           ("상태", app_engine.LCC_STATE.get(int(v["State"]), "?")),
+           ("DC 전류 [kA]", f"{v['I[kA]']:,.4f}"), ("DC 전압 [kV]", f"{v['V_DC[kV]']:,.2f}"),
+           ("점호각 [deg]" if rec else "소호각 [deg]", f"{v['Angle[deg]']:,.2f}"),
+           ("P [MW]", f"{v['P_AC[MW]']:,.3f}"), ("Q [MVAr]", f"{v['Q_AC[MVAR]']:,.3f}")]
+    warn = int(v["Warn"])
+    if warn & 1:
+        out.append(("경고", "소호각이 최솟값보다 작음"))
+    if warn & 2:
+        out.append(("경고", "전류가 최솟값보다 작음"))
     return out
 
 
@@ -721,7 +769,7 @@ def layered_layout(g):
     # 같은 구역 안에서만 이웃으로 친다 (IC 는 구역을 잇는 다리라 뺀다)
     adj = {i: set() for i in range(n)}
     for a, b, kind in g.edges:
-        if kind in ("IC",):
+        if kind in CONV_KINDS:
             continue
         if _side(g, a) == _side(g, b):
             adj[a].add(b); adj[b].add(a)
@@ -729,7 +777,7 @@ def layered_layout(g):
     # IC 가 붙은 버스 — 각 구역의 '문' 이라 층 세기의 출발점으로 좋다
     ic_ac, ic_dc = set(), set()
     for a, b, kind in g.edges:
-        if kind == "IC":
+        if kind in CONV_KINDS:
             (ic_ac if _side(g, a) == "AC" else ic_dc).add(a)
             (ic_dc if _side(g, b) == "DC" else ic_ac).add(b)
 
@@ -794,7 +842,7 @@ def layered_layout(g):
     # 두 경계 열(양쪽 0층)에서, DC 쪽 순서를 짝인 AC 버스의 순서에 맞춰 다시 세운다.
     mate = {}
     for a, b, kind in g.edges:
-        if kind == "IC":
+        if kind in CONV_KINDS:
             ai, di = (a, b) if _side(g, a) == "AC" else (b, a)
             mate[di] = ai
     if 0 in cols.get("AC", {}) and 0 in cols.get("DC", {}):
@@ -848,7 +896,7 @@ def _hops(adj, src):
     return d
 
 
-def _stress(D, iters=300):
+def _stress(D, iters=300, seed=1):
     """그래프 거리 D 를 화면 거리로 옮기는 힘-균형 배치 (stress 최소화 · SMACOF)."""
     n = len(D)
     if n <= 2:
@@ -859,7 +907,7 @@ def _stress(D, iters=300):
     V = -W.copy()
     V[np.diag_indices(n)] = W.sum(1)
     Vp = np.linalg.pinv(V)
-    rs = np.random.RandomState(1)
+    rs = np.random.RandomState(seed)
     X = rs.uniform(-1, 1, (n, 2)) * D.max()
     for _ in range(iters):
         dx = np.sqrt(((X[:, None, :] - X[None, :, :]) ** 2).sum(-1))
@@ -875,7 +923,37 @@ def _stress(D, iters=300):
     return X
 
 
+def _untidy(g, pos):
+    """배치가 얼마나 어수선한가 — 선 교차 수 + 남의 버스를 스치는 선 + 버스에 가려지는 LCC 기호(무겁게)."""
+    n = count_crossings(g, pos)
+    for ei, (a, b, _k) in enumerate(g.edges):
+        p, q = pos[a], pos[b]
+        d = q - p
+        for i in range(len(pos)):
+            if i in (a, b):
+                continue
+            t = float(np.clip(np.dot(pos[i] - p, d) / max(np.dot(d, d), 1e-12), 0, 1))
+            if np.hypot(*(p + t * d - pos[i])) < 0.015:
+                n += 2
+            if ei in g.lcc and np.hypot(*((p + q) / 2 - pos[i])) < 0.055:
+                n += 10
+    mid = [(pos[g.edges[ei][0]] + pos[g.edges[ei][1]]) / 2 for ei in g.lcc]      # LCC 기호끼리도 안 겹치게
+    return n + 10 * sum(np.hypot(*(p - q)) < 0.12 for k, p in enumerate(mid) for q in mid[:k])
+
+
 def spread_layout(g):
+    """퍼짐 배치. LCC 가 있으면 출발 자리를 바꿔 여덟 번 그려 가장 덜 어수선한 것을 쓴다 (2026-12-11).
+
+    LCC 는 선 한가운데에 큰 기호가 붙어, 다른 버스와 겹치면 둘 다 안 보인다.
+    LCC 가 없는 계통은 예전 배치 그대로다.
+    """
+    # ponytail: 100 버스까지만 — 더 큰 계통은 느리고, 그 크기면 사용자가 끌어 옮긴다
+    if not g.lcc or len(g.keys) > 100:
+        return _spread(g)
+    return min((_spread(g, seed) for seed in range(1, 9)), key=lambda pos: _untidy(g, pos))
+
+
+def _spread(g, seed=1):
     """가운데에서 사방으로 퍼지는 배치. 0~1 정사각형 좌표.
 
     1) 가운데 = DC 망(AC·DC 가 다 있으면) · 아니면 계통 한가운데 버스
@@ -907,7 +985,7 @@ def spread_layout(g):
     N = len(adj)
     D = np.array([_hops(adj, i) for i in range(N)], dtype=float)
     D[D < 0] = D.max() + 1                       # 떨어진 덩어리
-    X = _stress(D)
+    X = _stress(D, seed=seed)
     rel = X - X[src]
     ang = np.arctan2(rel[:, 1], rel[:, 0])
     rad = np.hypot(rel[:, 0], rel[:, 1])
@@ -1020,6 +1098,8 @@ SLACK_DC = "#12a89a"      # 청록(teal)
 WIRE = "#2b3440"
 IC_COLOR = "#c2570e"
 DCDC_COLOR = "#7a3fb8"
+LCC_COLOR = "#0f7a5a"
+_CONV_COLOR = {"IC": IC_COLOR, "DCDC": DCDC_COLOR, "REC": LCC_COLOR, "INV": LCC_COLOR}
 
 # 위반 보기에서 선 색 — 부하율[%]을 신호등처럼. 낮음=초록, 100% 부근=주황,
 # 초과=빨강(부하율 그래프 loading_chart 의 "100% 초과=경고색"과 뜻을 맞춘다).
@@ -1403,7 +1483,7 @@ class TopologyView(QFrame):
             else:
                 half[i] = max(u * 0.70, min(u * 1.60, u * 0.45 * len(inc[i])))
         center = {i: float(xy[i][1]) for i in range(n)}
-        DEV = ("변압기", "IC", "DCDC")
+        DEV = ("변압기", "DCDC") + CONV_KINDS
         # '곧게 그릴' 선 = 소자(변압기·IC·DC/DC) + **같은 높이의 두 버스를 잇는
         # 수평선**. 후자를 막대에 나눠 붙이면 같은 높이인데도 계단처럼 꺾인다
         # (71버스 윗줄 12~17 체인이 그랬다). 같은 높이면 그 높이로 곧게 잇고,
@@ -1460,7 +1540,7 @@ class TopologyView(QFrame):
             k = self.g.edges[ei][2]
             if k == "변압기":
                 return u * 0.92 * 1.25 / 2 + u * 0.12
-            if k in ("IC", "DCDC"):
+            if k in _CONV_COLOR:
                 return u * 0.80 * 1.25 / 2 + u * 0.12
             return max(3.5, u * 0.18)
 
@@ -1707,11 +1787,11 @@ class TopologyView(QFrame):
         for ei, ((a, b, kind), pts) in enumerate(zip(self.g.edges, routes)):
             # 위반 보기에선 변환기(IC·DC/DC) 선을 검은색으로 — 부하율 색(초록→빨강)과
             # 겹쳐 헷갈리지 않게(사용자 선호). 꺼져 있으면 원래 색(주황·보라)을 쓴다.
-            if vio and kind in ("IC", "DCDC"):
+            if vio and kind in _CONV_COLOR:
                 col = WIRE
             else:
-                col = {"IC": IC_COLOR, "DCDC": DCDC_COLOR}.get(kind, WIRE)
-            width = 1.9 if kind in ("IC", "DCDC") else 1.3
+                col = _CONV_COLOR.get(kind, WIRE)
+            width = 1.9 if kind in _CONV_COLOR else 1.3
             if vio and ei in load:
                 pct = load[ei]
                 col = heat(pct)
@@ -1731,12 +1811,17 @@ class TopologyView(QFrame):
         # (cstyle=="recolor" 를 쓰면 기호 자체를 경고색으로 — 지금 기본은 badge)
         icbad = self.overlay.get("icbad", set()) if vio else set()
         for ei, fn, mx, my, s, kind in edge_sym:
-            if vio and kind in ("IC", "DCDC"):
+            if vio and kind in _CONV_COLOR:
                 col = WIRE
             else:
-                col = {"IC": IC_COLOR, "DCDC": DCDC_COLOR}.get(kind, WIRE)
+                col = _CONV_COLOR.get(kind, WIRE)
             if ei in icbad and self.cstyle == "recolor":
                 col = VIO_ACCENT
+            if kind in LCC_KINDS:            # 삼각형이 전력이 가는 쪽(앞 점 → 뒷 점)을 가리킨다
+                a, b, _k = self.g.edges[ei]
+                ang = float(np.degrees(np.arctan2(xy[b][1] - xy[a][1], xy[b][0] - xy[a][0])))
+                fn(p, mx, my, s, col, c["plot"], lw, ang, kind)
+                continue
             fn(p, mx, my, s, col, c["plot"], lw)
 
         # ── 위반 보기: 변환기 한계 표시(고리/삼각형) + 과부하 선 부하율 숫자 ──

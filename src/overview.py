@@ -120,7 +120,7 @@ def summary(sol, t):
     work += near
     s["work"], s["n_near"], s["n_reach"] = work, len(near), len(reached)
     s["n_gen_lim"], s["n_ic_lim"] = len(viol["발전기 한계"][1]), len(viol["변환기 한계"][1])
-    s["n_ic"] = len(getattr(sol, "IC_lim_mode", None) or [])
+    s["n_ic"] = len(getattr(sol, "IC_lim_mode", None) or []) + len(checks.lcc_rows(sol, t))     # VSC + LCC
     s["iters"] = getattr(sol, "iters", None) if "iter_count" in (getattr(sol, "raw", None) or {}) else None
     mh = list(getattr(sol, "mis_history", []) or [])
     s["mis"] = float(mh[-1]) if mh else None

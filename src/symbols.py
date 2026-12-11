@@ -19,7 +19,7 @@ from __future__ import annotations
 from math import cos, sin, pi
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QPen, QPainterPath, QPolygonF, QColor
+from PySide6.QtGui import QPen, QPainterPath, QPolygonF, QColor, QFont
 
 
 def _pen(p, color, w):
@@ -157,6 +157,30 @@ def _equals(p, cx, cy, w, color, lw):
     p.drawLine(QPointF(cx - w / 2, cy + w * 0.22), QPointF(cx + w / 2, cy + w * 0.22))
 
 
+def lcc(p, cx, cy, s, color, bg, lw, angle=0.0, label=""):
+    """LCC — 네모 안 사이리스터. 삼각형이 angle(도) 쪽을 가리키고, 옆에 REC · INV 를 적는다."""
+    b = s * 0.95
+    _pen(p, color, lw)
+    p.setBrush(QColor(bg))
+    p.drawRect(QRectF(cx - b / 2, cy - b / 2, b, b))
+    t = b * 0.27
+    p.save()
+    p.translate(cx, cy)
+    p.rotate(angle)
+    p.drawLine(QPointF(-b * 0.45, 0), QPointF(b * 0.45, 0))
+    p.setBrush(QColor(color))
+    p.drawPolygon(QPolygonF([QPointF(-t, -t * 0.72), QPointF(-t, t * 0.72), QPointF(t * 0.95, 0)]))
+    p.drawLine(QPointF(t, -t * 0.8), QPointF(t, t * 0.8))
+    p.restore()
+    if label:
+        f = QFont(p.font())
+        f.setPixelSize(max(9, int(s * 0.44)))
+        f.setBold(True)
+        p.setFont(f)
+        _pen(p, color, 1)
+        p.drawText(QRectF(cx + b * 0.58, cy - b * 0.75, 2 * s, s * 0.5), Qt.AlignLeft | Qt.AlignVCenter, label)
+
+
 def load(p, x, y, s, color, lw, angle=90.0):
     """부하 — 버스에서 나온 짧은 선 끝에 속 채운 삼각형.
 
@@ -205,4 +229,6 @@ EDGE_DRAW = {
                                                        "~", "="), 0.80),
     "DCDC":   (lambda p, x, y, s, c, bg, lw: converter(p, x, y, s, c, bg, lw,
                                                        "=", "="), 0.80),
+    "REC": (lcc, 0.95),
+    "INV": (lcc, 0.95),
 }

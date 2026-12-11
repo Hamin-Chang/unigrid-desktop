@@ -125,6 +125,8 @@ def payload(app):
         pick = [(n, cols.index(n), bool(show)) for n, show in M.TABLE_SPECS[tname] if n in cols]
         res[tname] = dict(heads=[n for n, _i, _s in pick], show=[sh for _n, _i, sh in pick],      # show = 처음부터 보이는 열 (「열 선택」)
                           hours=[[[round(float(r[i]), 4) for _n, i, _s in pick] for r in sol.at(kind, t)] for t in range(n_t)])
+    if sol.LCC.size:                          # LCC 가 있는 계통만 (2026-12-11)
+        res["LCC 결과"] = _lcc_table(sol, n_t)
     det["tables"] = res
     name, info = (list(getattr(app, "case", ("", ""))) + ["", ""])[:2]
     det["info"] = dict(baseMVA=float(sol.baseMVA), n_ac=int(sol.AC.shape[0]) if sol.AC.size else 0,
@@ -134,6 +136,23 @@ def payload(app):
     js = dict(common=WO.COMMON_JS, snap=WO.SNAP_JS, check=WO.CHECK_JS, dyn=WO.DYN_JS, detail=WO.DETAIL_JS, topo=WO.TOPO_JS,
               spec=WO.SPEC_JS, head=WO.HEAD)   # head = 카드 CSS — 화면 코드와 함께 (사이트는 값 파일을 다시 안 만들어도 됨)
     return dict(data=WO._clean(data), det=WO._clean(det), js=js)
+
+
+def _lcc_table(sol, n_t):
+    """「LCC 결과」 표 — 한 줄 = 켜진 LCC 한 대. 번호로 온 역할 · 상태 · 경고를 글자로 바꾼다."""
+    import app_engine
+    cols = sol.cols("LCC")
+    heads = cols[:6] + cols[7:] + ["Warning"]
+
+    def row(r):
+        v = dict(zip(cols, r))
+        v.update(LCC=int(v["LCC"]), Link=int(v["Link"]) if v["Link"] > 0 else "—",
+                 Role="INV" if v["Role"] else "REC", BusAC=int(v["BusAC"]), BusDC=int(v["BusDC"]),
+                 State=app_engine.LCC_STATE.get(int(v["State"]), "?"),
+                 Warning=" · ".join(t for bit, t in ((1, "γ < γ_min"), (2, "I < I_min")) if int(v["Warn"]) & bit))
+        return [round(float(x), 4) if isinstance(x, float) else x for x in (v[h] for h in heads)]
+    return dict(heads=heads, show=[True] * len(heads),
+                hours=[[row([float(x) for x in r]) for r in sol.at("LCC", t)] for t in range(n_t)])
 
 
 def _gs_why(app):
@@ -747,7 +766,7 @@ def _act(app, name, value, rect):
             app.show_bus_profile(T.build_graph(sol), int(value))
         elif name == "topo_edge":
             g = T.build_graph(sol)
-            if g.edges[int(value)][2] in ("AC", "변압기", "DC"):
+            if g.edges[int(value)][2] in ("AC", "변압기", "DC") + T.LCC_KINDS:
                 app.show_line_profile(g, int(value))
         if name in ("topo_move", "topo_reset", "topo_layout"):      # 들고 있는 값의 계통도 자리를 맞춘다
             topo = WO._clean(WO.data_topo(sol))

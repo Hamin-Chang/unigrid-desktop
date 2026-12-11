@@ -131,11 +131,42 @@ def real_violations(sol, t):
     for i, m in enumerate(sol.IC_lim_mode or []):
         if int(m) in label:
             rows.append([f"변환기 {i + 1}", label[int(m)]])
+    rows += lcc_limit_rows(sol, t)
     res["변환기 한계"] = (["변환기", "상태"], rows)
 
     # 발전기 한계 (2026-07-27) — 유효·무효를 따로 세고, 무효는 걸린 한계까지 밝힌다.
     res["발전기 한계"] = (GEN_LIMIT_COLS, gen_limit_rows(sol))
     return res
+
+
+def lcc_rows(sol, t):
+    """`t` 시각의 LCC 결과 줄들 — 열 이름 → 값. LCC 가 없으면 빈 목록."""
+    a = getattr(sol, "LCC", None)
+    if a is None or not getattr(a, "size", 0):
+        return []
+    cols = sol.cols("LCC")
+    return [dict(zip(cols, r)) for r in sol.at("LCC", t)]
+
+
+def lcc_limit_rows(sol, t):
+    """한계에 닿았거나 경고가 있는 LCC — 한 대에 한 줄 (2026-12-11).
+
+    인버터의 소호각 최솟값(CEA)은 링크 인버터가 CC 일 때 **평소 상태**라 한계로 세지 않는다.
+    CV · Droop 인데 CEA 로 나오면 지정한 모드를 못 지킨 것이라 센다.
+    """
+    tab = np.asarray(sol.case_tables.get("LCC_dat", np.zeros((0, 7))), dtype=float)
+    modes = tab[tab[:, 5] == 1][:, 6] if tab.size else []      # 켜진 LCC 의 운전 모드 · 결과와 같은 차례
+    out = []
+    for k, v in enumerate(lcc_rows(sol, t)):
+        state = {2: "점호각 최솟값(CIA) 도달", 3: "최대 전류 도달", 7: "최소 전류 도달"}.get(int(v["State"]))
+        if int(v["State"]) == 5 and k < len(modes) and modes[k] in (3, 4):
+            state = "소호각 최솟값(CEA) 도달"
+        warn = [w for bit, w in ((1, "소호각이 최솟값보다 작음"), (2, "전류가 최솟값보다 작음")) if int(v["Warn"]) & bit]
+        text = " · ".join(([state] if state else []) + ["⚠️ " + w for w in warn])
+        if text:
+            kind = "인버터" if v["Role"] else "정류기"
+            out.append([f"LCC {v['LCC']:g} ({kind} · AC {v['BusAC']:g} – DC {v['BusDC']:g})", text])
+    return out
 
 
 GEN_LIMIT_COLS = ["발전기", "항목", "걸린 한계", "출력", "한계값"]

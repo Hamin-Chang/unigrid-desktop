@@ -343,15 +343,15 @@ function detailsView(V,dyn){
   if(!names.includes(ST.rtab))ST.rtab=names[0];
   const T=DET.tables[ST.rtab], H=T.heads, vis=colsOf(ST.rtab), keep=H.map((h,i)=>vis.has(h)?i:-1).filter(i=>i>=0);
   const iV=H.indexOf('VM[pu]'), iLo=H.indexOf('Vmin[pu]'), iHi=H.indexOf('Vmax[pu]'), iL=H.indexOf('Loading[%]');
-  const isBad=r=>iL>=0?r[iL]>100:(iV>=0&&iLo>=0&&(r[iV]>r[iHi]+1e-9||r[iV]<r[iLo]-1e-9));
-  const want=ST.find.split(/[\s,]+/).filter(Boolean), idc=ST.rtab==='선로 조류'?[0,1]:[0];
+  const iW=H.indexOf('Warning'), isBad=r=>iW>=0?!!r[iW]:iL>=0?r[iL]>100:(iV>=0&&iLo>=0&&(r[iV]>r[iHi]+1e-9||r[iV]<r[iLo]-1e-9));
+  const want=ST.find.split(/[\s,]+/).filter(Boolean), idc=ST.rtab==='선로 조류'?[0,1]:iW>=0?[H.indexOf('BusAC'),H.indexOf('BusDC')]:[0];
   // 줄을 누르면 계통도에서 그 버스 · 선로 (2026-11-30)
-  const tgt=r=>H[0]==='Bus'?`${ST.rtab.startsWith('DC')?'DC':'AC'} ${+r[0]}`:H[0]==='From'&&H[1]==='To'?`${+r[0]}–${+r[1]}`:'';
+  const tgt=r=>H[0]==='Bus'?`${ST.rtab.startsWith('DC')?'DC':'AC'} ${+r[0]}`:H[0]==='From'&&H[1]==='To'?`${+r[0]}–${+r[1]}`:iW>=0?`${r[H.indexOf('BusAC')]}–${r[H.indexOf('BusDC')]}`:'';
   const all=T.hours[ST.hour], rows=want.length?all.filter(r=>idc.some(i=>want.includes(String(r[i])))):all, nbad=all.filter(isBad).length;
   const p=el(`<div class="panel tablepanel"><div class="tbar"><div class="seg">${names.map(n=>`<button aria-pressed="${n===ST.rtab}" data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div>
     <span class="count">${ST.hour+1} H</span><span style="flex:1"></span>
     <input id="find" type="search" placeholder="버스 번호로 찾기 — 예: 106 107" value="${esc(ST.find)}" aria-label="버스 번호로 찾기"><span class="count">${rows.length}줄</span><button class="cbtn" id="colpick" style="min-width:0;padding:8px 14px">열 선택</button></div>
-    ${nbad?`<div class="legend"><i></i>빨강 = ${ST.rtab==='선로 조류'?'부하율이 100 % 를 넘은 선로':'전압이 한계를 벗어난 버스'} ${nbad}곳</div>`:''}
+    ${nbad?`<div class="legend"><i></i>빨강 = ${iW>=0?'소호각이나 전류가 최솟값보다 작은 LCC':ST.rtab==='선로 조류'?'부하율이 100 % 를 넘은 선로':'전압이 한계를 벗어난 버스'} ${nbad}곳</div>`:''}
     <div class="scroll"><table><thead><tr>${keep.map(i=>`<th>${esc(H[i])}</th>`).join('')}</tr></thead><tbody>${
       rows.map(r=>`<tr class="${isBad(r)?'bad':''}"${tgt(r)?` data-t="${esc(tgt(r))}" title="누르면 계통도에서 위치" style="cursor:pointer"`:''}>${keep.map(i=>`<td>${r[i]==null?'—':r[i]}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${keep.length}" style="text-align:left;color:var(--text)">찾는 번호의 줄이 없습니다</td></tr>`}</tbody></table></div></div>`);
   p.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{ST.rtab=b.dataset.n;ST.find='';render()});

@@ -66,7 +66,7 @@ import exporter
 # 예전에는 옆 폴더의 공개 파이썬 패키지를 빌려 썼는데, 그 폴더는 이 맥에만 있어
 # 남의 컴퓨터에서는 앱이 떠도 파일을 하나도 못 열었다 — 공개 배포가 안 되는 구조였다.
 try:
-    from load_case import load_case
+    from load_case import check_lcc, load_case
     _LOAD_CASE_ERR = ""
 except Exception as _exc:              # 그래도 앱은 뜨게 — 대신 **왜** 못 불렀는지 붙든다
     # 🚨 2026-08-20: 윈도우 설치본에서 이게 걸렸는데 **원인이 안 보였다.**
@@ -139,7 +139,7 @@ GRID_SCALES = _grid_scales()
 # 나머지 칸은 회색으로 두어 "④ 계통 자체는 엑셀에서" 라는 선을 화면으로 보여 준다(PDR §4.3).
 # 머리글은 있는데 파일엔 아직 없는 열까지 **빈 칸으로 보여 줄** 표.
 # A1 조정 열(14~19)은 옛 파일에 없다 — 안 보여 주면 켤 방법이 없다.
-GRID_PAD_TO_HEADERS = {"AC_Line_dat", "AC_Bus_dat"}
+GRID_PAD_TO_HEADERS = {"AC_Line_dat", "AC_Bus_dat", "LCC_dat"}
 
 # 🚨 **A1 조정 칸은 여기 없다** (2026-08-27). 엑셀에는 있는 칸이고 표에 **값도 그대로
 #    보여 주지만**, 고치는 곳은 `⚙ AC 조정` 패널 하나다 — 표 안에서도 고칠 수 있게 두면
@@ -160,7 +160,18 @@ GRID_EDITABLE = {
 #      하는지 먼저 확인하고 여기 더한다.
 #   계기: 계단을 켠 뒤 한계를 다시 비워 자동(0.9~1.1)으로 돌리려는데 **방법이 없었다** —
 #         `float("")` 이 걸려 "숫자가 아닙니다" 로 되돌아갔다.
-GRID_CLEARABLE: dict[str, set[int]] = {}   # 조정 칸이 패널로 옮겨 가며 비었다 (2026-08-27)
+#   (조정 칸은 2026-08-27 에 패널로 옮겨 갔다.)
+# LCC (2026-12-11) — 운전 모드에 따라 안 쓰는 칸이 있다. 꼭 필요한데 비웠으면 계산 전에
+# `load_case.check_lcc` 가 어느 LCC 의 무엇인지 말하고 막는다.
+GRID_CLEARABLE: dict[str, set[int]] = {"LCC_dat": {7, 8, 9, 10, 17, 18, 27, 28, 29}}
+
+# 엔진 자리가 아니라 **엑셀 서식의 차례**로 보일 표. LCC 는 엔진 30자리 중 19자리만 쓴다.
+def _grid_order():
+    import format_v2 as F
+    return {"LCC_dat": [c.v1_col - 1 for c in F.BY_NAME["ACDC LCC Data"].cols]}
+
+
+GRID_ORDER = _grid_order()
 
 # 표에서는 **읽기만** 하고 `⚙ AC 조정` 패널에서 고치는 칸. 회색으로 두되 칸을 짚으면
 # 어디서 고치는지 말해 준다 — 안 그러면 "왜 안 고쳐지지" 로 끝난다.
@@ -264,7 +275,7 @@ LOAD_KEY = "__LOAD__"
 GRID_TABLES = [
     ("AC_Line_dat", "AC 선로"), ("AC_gen_dat", "AC 발전기"),
     ("DC_Line_dat", "DC 선로"), ("DC_gen_dat", "DC 발전기"),
-    ("IC_dat", "IC"), ("DCDC_Conv_dat", "DC/DC"),
+    ("IC_dat", "IC"), ("DCDC_Conv_dat", "DC/DC"), ("LCC_dat", "LCC"),
     ("AC_Bus_dat", "AC 버스"), ("DC_Bus_dat", "DC 버스"),
 ]
 
@@ -6312,7 +6323,7 @@ class Proto(QMainWindow):
             for at, r in enumerate(self._grid_rows):
                 left.setItem(at, 1 if sw else 0, cell(r, 0))
 
-        body = [j for j in range(ncol)] if not freeze else list(range(1, ncol))
+        body = [j for j in GRID_ORDER.get(key, range(ncol)) if j < ncol and not (freeze and j == 0)]
         # 고를 수 있는 열을 적어 둔다 — 「열 선택」 판이 이것으로 목록을 만든다.
         # 데이터 열 0 은 왼쪽 고정(또는 상태 옆)이라 끄고 켤 대상이 아니다.
         self._grid_all_cols = [(j, head_of(j)) for j in body]
@@ -6429,7 +6440,7 @@ class Proto(QMainWindow):
         # 🚨 **넣기 전에 따진다** (2026-08-27). 값 칸을 열면서 같이 들어왔다 —
         #    `From` 을 없는 버스로 고치면 계통이 끊어지고, 정격이 음수면 부하율이 뒤집힌다.
         eff0 = SC.apply(self.base_case, self.applied + self.changes)
-        bad = RULES.check(eff0, key, col, value)
+        bad = "" if np.isnan(value) else RULES.check(eff0, key, col, value)   # 빈 값은 위에서 걸렀다
         if bad:
             QMessageBox.information(
                 self, f"{_col_name(key, col)} — 넣을 수 없는 값입니다", bad)
@@ -6546,6 +6557,13 @@ class Proto(QMainWindow):
     def run_changes(self):
         """[이 조건으로 계산] — 여기서만 푼다."""
         if not self.changes or self.base_case is None:
+            return
+        # LCC 에 꼭 필요한 값이 비었거나 링크 한쪽만 껐으면 풀기 전에 알린다 — 바꾼 것은 그대로 남아 이어서 고친다
+        want = SC.apply(self.base_case, self.applied + self.changes)
+        try:
+            check_lcc(want.tables.get("LCC_dat"), want.mode)
+        except ValueError as exc:
+            QMessageBox.information(self, "LCC 값을 확인해 주십시오", str(exc))
             return
         self._pending = self.applied + self.changes   # 풀고 나서 시나리오로 담으려고
         # 이름은 **이번에 새로 얹은 것**으로 짓는다. 전체 목록으로 지으면 맨 앞의
@@ -7569,7 +7587,7 @@ class Proto(QMainWindow):
         if self.sol is None:
             return
         import topology
-        if g.edges[ei][2] == "IC":
+        if g.edges[ei][2] in topology.CONV_KINDS:
             self.show_ic_facts(g, ei)
             return
         c = self.c
