@@ -626,7 +626,8 @@ function startView(){
   e.querySelector('#st-l').onclick=()=>theme('light'); e.querySelector('#st-d').onclick=()=>theme('dark');
   e.querySelectorAll('.recent button').forEach(b=>b.onclick=()=>act('open_recent',S.recent[+b.dataset.i].path));
 }
-window.__start=st=>{document.documentElement.dataset.theme=st.dark?'dark':'light';ST.route='start';ST.page=st.page;startView()};
+window.__start=st=>{document.documentElement.dataset.theme=st.dark?'dark':'light';ST.route='start';ST.page=st.page;
+  if(!$('busy'))startView()};      // 계산 중에 엔진 준비 알림이 오면 로딩 뒤로 첫 화면이 비쳤다 — 값만 받아 두고, 계산이 실패해 돌아갈 때 그린다(__busy)
 function serverView(V,P){
   if(P.tiles){const t=el(`<div class="tiles">${P.tiles.map(x=>`<button class="tile" aria-pressed="${x.on}" data-k="${esc(x.key)}" title="${esc(x.label)} 표를 엽니다"><small>${esc(x.label)}</small><b>${x.n.toLocaleString()}</b></button>`).join('')}</div>`);
     t.querySelectorAll('.tile').forEach(b=>b.onclick=()=>act('grid_table',b.dataset.k));V.append(t)}
