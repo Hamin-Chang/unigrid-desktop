@@ -324,6 +324,9 @@ class WarmThread(QThread):
             self.ready.emit(False)
 
 
+MIN_LOADING = 2.0     # 「계산 중」 을 적어도 이만큼 보여 준다 [초] — 계산이 더 빨리 끝나도 (2026-12-11 사용자)
+
+
 class SolveThread(QThread):
     """조류계산을 화면과 별도로 돌린다 (7초쯤 걸려 UI가 멈추면 안 되므로)."""
     done = Signal(object)
@@ -350,6 +353,7 @@ class SolveThread(QThread):
             sol.seconds = time.perf_counter() - t0   # 엑셀 읽는 시간까지 포함
             sol.warm_start = warm
             sol.method = self.method                 # 어느 해법으로 푼 결과인지 (2026-08-12)
+            time.sleep(max(0.0, MIN_LOADING - (time.perf_counter() - t0)))   # 화면과 다른 thread 라 로딩 그림은 계속 움직인다
             self.done.emit(sol)
         except engine_path.EngineNotFound as exc:
             self.engine_missing.emit(str(exc))     # 안내문을 그대로 들고 있다
