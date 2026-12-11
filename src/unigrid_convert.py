@@ -88,6 +88,181 @@ def _add_dclines(AC_gen: np.ndarray, dcl) -> np.ndarray:
     return out
 
 
+def _psse_lcc(a, r, i, vb) -> dict | None:
+    """PSS/E 2단자 DC 한 회선(3줄) → LCC 링크 하나의 값 (2026-12-11). 값이 모자라면 None.
+
+    UNIGRID 에 넣는 꼴 : 정류기 = 전력 일정(MDC 1) · 전류 일정(MDC 2) / 인버터 = DC 전압 일정.
+      V_inv = VSCHD − I·RCOMP  (PSS/E 는 V_inv + I·RCOMP 를 VSCHD 로 맞춘다)
+      SETVL > 0 = 정류기 쪽 전력 · SETVL < 0 = 인버터 쪽 전력 → 선로 손실을 더해 정류기 전력으로
+      전류 마진 = DELTI × 지령 전류 · X_c = XC − XCAP (직렬 콘덴서는 정류 리액턴스에서 뺀다)
+      T (밸브/AC) = EBAS·TR / (TAP · 그 버스 기준 전압) — **탭은 파일의 값으로 고정한다**
+    안 옮기는 것 : 탭 자동 조정(TMX · TMN · STP) · 최대 각(ANMX) · RC · VCMOD · 다른 버스를 보는 제어(IC).
+    """
+    mdc, rdc, setvl, vs, rcomp, delti = (_g(a, k) for k in (2, 3, 4, 5, 7, 8))
+    if not (vs > 0 and setvl and np.isfinite([rdc, setvl, vs, rcomp, delti]).all()):
+        return None
+    ends = []
+    for e in (r, i):
+        bus, nb, xc, ebas, tr, tap = abs(_g(e, 1)), _g(e, 2), _g(e, 6), _g(e, 7), _g(e, 8), _g(e, 9)
+        xc -= e[-1] if len(e) >= 17 else 0.0                       # XCAP = 마지막 칸 (판에 따라 17 · 18번째)
+        if not (nb > 0 and xc > 0 and ebas > 0 and tr > 0 and tap > 0):
+            return None                                            # t_case9_save2psse.raw 처럼 XC 가 0 인 파일
+        ends.append(dict(bus=bus, nb=nb, xc=xc, t=ebas * tr / tap / vb[bus], ang=_g(e, 4)))   # 4 = ANMN (최소 각)
+    if mdc == 2:
+        cur = abs(setvl) / 1000.0                                  # A → kA
+    else:
+        cur, rr = abs(setvl) / vs, (rdc - rcomp if setvl > 0 else -rcomp)
+        for _ in range(50):                                        # P = (VSCHD + rr·I)·I
+            cur = abs(setvl) / (vs + rr * cur)
+    vi = vs - cur * rcomp
+    return dict(rec=ends[0], inv=ends[1], cc=mdc == 2, cur=cur, p=(vi + rdc * cur) * cur, vi=vi,
+                im=max(delti, 0.0) * cur, rdc=max(rdc, 0.01), vbase=vs)
+
+
+def _psse_mtdc(sec_lines, vb, name) -> list[dict]:
+    """PSS/E 다단자 DC(LCC) → 망마다 {buses, lines, lcc} (2026-12-11).
+
+    정류기 = 전력 일정(MDC 1) · 전류 일정(MDC 2). 전압을 맡은 변환기(VCONV) = DC 전압 일정.
+    **전력 일정 인버터는 엔진에 없다** → 그 전력에 해당하는 전류를 지령으로 하는 전류 일정으로 넣는다.
+    """
+    out, k = [], 0
+    while k < len(sec_lines):
+        h = _parse_line(sec_lines[k])
+        nc, nb, nl, mdc, vconv = (int(_g(h, c)) for c in (2, 3, 4, 5, 6))
+        conv = [_parse_line(x) for x in sec_lines[k + 1:k + 1 + nc]]
+        bus = [_parse_line(x) for x in sec_lines[k + 1 + nc:k + 1 + nc + nb]]
+        line = [_parse_line(x) for x in sec_lines[k + 1 + nc + nb:k + 1 + nc + nb + nl]]
+        k += 1 + nc + nb + nl
+        if mdc == 0:
+            continue                                               # 멈춘 망
+        ib = [abs(_g(c, 1)) for c in conv]
+        at = {abs(_g(b, 2)): n for n, b in enumerate(bus) if _g(b, 2)}          # 변환기의 AC 버스 → 몇째 DC 버스
+        ok = (len(line) == nl > 0 and abs(vconv) in ib and all(b in at and b in vb for b in ib) and mdc in (1, 2)
+              and all(_g(c, 2) > 0 and _g(c, 6) > 0 and _g(c, 7) > 0 and _g(c, 8) > 0 and _g(c, 9) > 0 and _g(c, 13) for c in conv))
+        if not ok:
+            raise ValueError(f"'{name}' 의 다단자 DC 에 값이 모자라 LCC 로 옮길 수 없습니다.")
+        v = ib.index(abs(vconv))
+        vs = abs(_g(conv[v], 13))                                  # 전압을 맡은 변환기의 지정 DC 전압 [kV]
+        idx = {int(_g(b, 1)): n for n, b in enumerate(bus)}
+        seg = [(idx[int(_g(x, 1))], idx[int(_g(x, 2))], max(x[-2], 0.01)) for x in line]
+        # 변환기마다 전류를 어림한다 — 전압을 맡은 곳을 고정하고 나머지 전력(전류)으로 DC 망을 푼다
+        G = np.zeros((nb, nb))
+        for a, b, r in seg:
+            G[a, a] += 1 / r; G[b, b] += 1 / r; G[a, b] -= 1 / r; G[b, a] -= 1 / r
+        ref, rest = at[ib[v]], [n for n in range(nb) if n != at[ib[v]]]
+        V, cur = np.full(nb, vs), np.zeros(nb)
+        for _ in range(50):
+            cur[:] = 0.0
+            for n, c in enumerate(conv):
+                if n != v:
+                    cur[at[ib[n]]] += _g(c, 13) / (V[at[ib[n]]] if mdc == 1 else 1000.0)     # kA · 정류기가 +
+            V[rest] = vs + np.linalg.solve(G[np.ix_(rest, rest)], cur[rest])
+        cur[ref] = -cur[rest].sum()
+        lcc = []
+        for n, c in enumerate(conv):
+            d, amp = at[ib[n]], float(cur[at[ib[n]]])
+            role = 0 if amp > 0 else 1
+            e = dict(bus=ib[n], nb=_g(c, 2), xc=_g(c, 6), t=_g(c, 7) * _g(c, 8) / _g(c, 9) / vb[ib[n]], ang=_g(c, 4))
+            if n == v:
+                lcc.append(dict(end=e, dc=d, role=role, mode=3, v=vs, i=abs(amp)))
+            elif role == 0 and mdc == 1:
+                lcc.append(dict(end=e, dc=d, role=0, mode=1, p=_g(c, 13)))
+            else:
+                lcc.append(dict(end=e, dc=d, role=role, mode=0, i=abs(amp)))
+        out.append(dict(n=nb, vbase=vs, lines=seg, lcc=lcc,
+                        inv_p=[ib[n] for n, c in enumerate(conv) if n != v and cur[at[ib[n]]] < 0 and mdc == 1]))
+    return out
+
+
+def _psse_vsc(a, c1, c2, vb, name) -> dict | None:
+    """PSS/E VSC DC 선로(3줄) → IC 둘 (2026-12-11). 멈춘 선로면 None.
+
+    TYPE 1 = DC 전압 · 2 = 전력(+ 가 AC 망으로 나가는 쪽) / MODE 1 = AC 전압 · 2 = 역률.
+    손실 = ALOSS [kW] + BLOSS [kW/A] · I (I 는 지정 전력 ÷ 지정 DC 전압으로 어림) → LossA 에 넣는다.
+    """
+    types = [int(_g(c, 2)) for c in (c1, c2)]
+    if _g(a, 2) == 0 or 0 in types:
+        return None
+    dc = [_g(c, 4) for c, t in zip((c1, c2), types) if t == 1]
+    pw = [_g(c, 4) for c, t in zip((c1, c2), types) if t == 2]
+    if len(dc) != 1 or len(pw) != 1 or dc[0] <= 0 or not all(abs(_g(c, 1)) in vb for c in (c1, c2)):
+        raise ValueError(f"'{name}' 의 VSC DC 선로는 한쪽이 DC 전압 · 다른 쪽이 전력을 맡아야 합니다.")
+    amp = abs(pw[0]) / dc[0] * 1000.0                              # A
+    ends = []
+    for c, t in zip((c1, c2), types):
+        p = _g(c, 4) if t == 2 else 0.0
+        pf = _g(c, 5)
+        q = p * np.tan(np.arccos(min(abs(pf), 1.0))) * (1 if pf >= 0 else -1) if _g(c, 3) == 2 else 0.0
+        ends.append(dict(bus=abs(_g(c, 1)), ac=2 if _g(c, 3) == 1 else 0, dc=2 if t == 1 else 0, p=p, q=q,
+                         vac=_g(c, 5) if _g(c, 3) == 1 and _g(c, 14) in (0.0, _g(c, 1)) else None,
+                         loss=max(_g(c, 6) + _g(c, 7) * amp, _g(c, 8)) / 1000.0,          # 8 = MINLOSS
+                         s=_g(c, 9)))
+    return dict(vbase=dc[0], r=max(_g(a, 3), 0.01), ends=ends)
+
+
+def _add_dc(case: ACDCCase, links=(), nets=(), vscs=(), vb=None) -> None:
+    """LCC 링크 · 다단자 LCC 망 · VSC 선로를 케이스에 얹는다. 혼합 계통(Mode 0)이 된다."""
+    n = np.nan
+    dc_bus, dc_line, lcc, ic = [], [], [], []
+
+    def buses(count, vbase):
+        first = len(dc_bus) + 1
+        dc_bus.extend([first + k, 0, 0, 1, 1.0, vbase * 1e3, 0.9, 1.1] for k in range(count))
+        return first
+
+    def wire(f, t, r):
+        dc_line.append([len(dc_line) + 1, f, t, r, 9999, 9999, 9999, 1])
+
+    def lcc_row(link, role, end, d, mode, **kw):
+        row = [n] * 33
+        row[:7] = [len(lcc) + 1, link, role, end["bus"], d, 1, mode]
+        row[11:14] = [end["nb"], end["xc"], end["t"]]
+        row[18 if role else 17] = end["ang"]
+        for key, v in kw.items():
+            row[{"i": 7, "p": 8, "v": 9, "im": 10}[key]] = v
+        lcc.append(row)
+
+    for k, L in enumerate(links, 1):
+        d = buses(2, L["vbase"])
+        wire(d, d + 1, L["rdc"])
+        lcc_row(k, 0, L["rec"], d, *((0,) if L["cc"] else (1,)), **({"i": L["cur"]} if L["cc"] else {"p": L["p"]}))
+        lcc_row(k, 1, L["inv"], d + 1, 3, v=L["vi"], im=L["im"])
+    for N in nets:
+        d = buses(N["n"], N["vbase"])
+        for a, b, r in N["lines"]:
+            wire(d + a, d + b, r)
+        for x in N["lcc"]:
+            lcc_row(n, x["role"], x["end"], d + x["dc"], x["mode"], **{q: x[q] for q in ("i", "p", "v") if q in x})
+    t = case.tables
+    for X in vscs:
+        d = buses(2, X["vbase"])
+        wire(d, d + 1, X["r"])
+        for k, e in enumerate(X["ends"]):
+            row = [0.0] * 22                                       # P · Q 는 AC 에서 변환기로 들어가는 쪽이 + (PSS/E 와 반대)
+            row[:4] = [e["bus"], d + k, e["ac"], e["dc"]]
+            row[7], row[8] = -e["p"] * 1e6, -e["q"] * 1e6
+            row[9] = e["s"] if e["s"] > 0 else 100.0
+            row[15], row[16] = 1, e["loss"]
+            # I_max 는 비운다(= 한계를 계산에 안 건다). 채우면 AC 전압을 맡은 VSC 가 가까이 둘 있을 때 반복 도중
+            # 한계에 걸려 발산한다(PSS/E 예제의 203 · 205번 · 2026-12-11). 정격 S 는 넘기므로 넘으면 부하율에서 보인다.
+            row[20], row[21] = vb[e["bus"]], n
+            ic.append(row)
+            if e["vac"]:                                           # AC 전압을 맡은 쪽의 목표 전압 = 그 버스 V0
+                b = t["AC_Bus_dat"]
+                at = b.index[b.iloc[:, 0] == e["bus"]]
+                if not b.iloc[at, [3, 4, 6, 7]].to_numpy().any():  # ZIP 부하가 있으면 V0 가 그 기준이라 안 건드린다
+                    b.iloc[at, 11] = e["vac"]
+    t["DC_Bus_dat"], t["DC_Line_dat"] = _mat(dc_bus), _mat(dc_line)
+    t["DC_PLoad_dat"] = _mat([[r[0], 0.0] for r in dc_bus])
+    if lcc:
+        t["LCC_dat"] = _mat(lcc)
+    for key in ("DC_gen_dat", "IC_dat", "DCDC_Conv_dat"):          # 「데이터 없음」 = NaN 한 줄 (엑셀에서 읽은 것과 같은 꼴)
+        t[key] = _mat([[n] * t[key].shape[1]])
+    if ic:
+        t["IC_dat"] = _mat(ic)
+    case.mode = 0.0
+
+
 # =====================================================================
 #  MATPOWER  .m  →  ACDCCase
 # =====================================================================
@@ -226,7 +401,7 @@ def _parse_line(ln: str) -> list[float]:
        그래서 `t_psse_case2.raw` 가 버스는 읽히는데 **선로·발전기가 0개**로 나왔고
        엔진이 빈 표에서 터졌다. 따옴표 안의 공백은 먼저 없애므로 안전하다.
     """
-    ln = re.sub(r"'[^']*'", "0", ln)             # 따옴표 문자열(공백 포함)을 먼저 지운다
+    ln = re.sub(r"'[^']*'|\"[^\"]*\"", "0", ln)   # 따옴표 문자열(공백 포함)을 먼저 지운다
     ln = re.sub(r"/.*$", "", ln)
     return [_pnum(t) for t in re.split(r"[,\s]+", ln.strip()) if t != ""]
 
@@ -240,7 +415,7 @@ def _g(v: list[float], idx1: int) -> float:
 def psse_to_case(raw_path: str | Path) -> ACDCCase:
     """PSS/E .raw를 읽어 UniGrid AC-only case로 변환한다.
 
-    mlapp PSSEAConlyButton 로직 포팅(AC-only 부분만; DC 섹션은 무시).
+    mlapp PSSEAConlyButton 로직 포팅(AC-only 부분만). 2단자 DC 는 LCC 링크로 옮긴다(`_psse_lcc`) — 그러면 혼합 계통이 된다.
     BUS/LOAD/FIXED+SWITCHED SHUNT/GENERATOR/BRANCH/TRANSFORMER(2권선+3권선)
     → 13-테이블(AC 채움 + DC 빈). IDE==4(isolated) 버스와 그에 붙은 요소는 제외.
     """
@@ -295,19 +470,10 @@ def psse_to_case(raw_path: str | Path) -> ACDCCase:
     def sec(name: str) -> list[str]:
         return sections.get(name, [])
 
-    # 🚨 2026-12-04 : DC · FACTS 장치가 들어 있으면 막는다.
-    #    예전에는 이 구역을 말없이 건너뛰어, 그 장치로만 이어진 버스가 끊긴 계통이 엔진에 들어가
-    #    「발산」 으로 끝났다(PSS/E 샘플 3w.raw · MATPOWER t_psse_case3.raw). 원인과 동떨어진 글이다.
-    #    FACTS 는 엔진에 없고, VSC · 다단자 DC 를 IC · DC 망으로 옮기는 변환도 아직 없다.
-    #    2단자 DC 는 MATPOWER psse2mpc 처럼 양 끝 발전기로 옮긴다(아래 _add_dclines · 12-04 사용자 「나」).
-    dev = {"VSC_DC_LINE": "VSC DC", "VOLTAGE_SOURCE_CONVERTER": "VSC DC",
-           "MULTI_TERMINAL_DC": "다단자 DC", "FACTS_DEVICE": "FACTS", "FACTS_CONTROL_DEVICE": "FACTS"}
-    found = [f"{dev[k]} ({len(v)}줄)" for k, v in sections.items() if k in dev and v]
-    if found:
-        raise ValueError(
-            f"'{path.name}' 에는 UNIGRID 가 아직 받지 않는 장치가 들어 있습니다 : {' · '.join(found)}.\n"
-            "이 장치를 빼고 읽으면 그 장치로 이어진 버스가 끊긴 다른 계통이 되므로 열지 않습니다.\n"
-            "AC 설비만 남긴 판을 만들거나, DC 쪽은 UNIGRID 엑셀의 IC · DC 시트로 넣어 여세요.")
+    # DC 장치 (2026-12-11) : 2단자 DC · 다단자 DC = LCC · VSC DC = IC 로 옮긴다(아래 「DC 장치」).
+    # FACTS 는 **빼고** 연다 — 엔진에 없는 장치다. 무엇을 뺐는지 `case.notes` 로 알린다(사용자 「FACTS 는 다 빼자」).
+    facts = [_parse_line(ln) for k in ("FACTS_DEVICE", "FACTS_CONTROL_DEVICE") for ln in sec(k)]
+    facts = [v for v in facts if _g(v, 4) != 0]                    # MODE 0 = 꺼진 것
 
     # ---- Bus: [BusID, BASKV, IDE, VM, VA, AREA, Vmin, Vmax] ----
     # 🚨 **버스 레코드의 칸 배치가 판마다 다르다** (2026-08-06 확인).
@@ -359,10 +525,13 @@ def psse_to_case(raw_path: str | Path) -> ACDCCase:
             sh.append([_g(v, 1), _g(v, 4), _g(v, 5)])
     for ln in sec("SWITCHED_SHUNT"):
         v = _parse_line(ln)
-        if len(v) < 10:
+        # 🚨 BINIT 자리가 판마다 다르다(MATPOWER psse_convert.m 과 같게). 2026-12-11 전에는 32판 자리로만 읽어
+        #    옛 판의 션트가 **전부 빠졌다** — LCC 가 쓰는 무효전력을 대는 콘덴서가 여기에 있다.
+        at = 6 if rev <= 27 else 7 if rev <= 29 else 8 if rev < 32 else 10
+        if len(v) < at or not is_active(_g(v, 1)):
             continue
-        if _g(v, 4) == 1 and is_active(_g(v, 1)):   # STAT==1
-            sh.append([_g(v, 1), 0.0, _g(v, 10)])   # Bs에 BINIT
+        if rev < 32 or _g(v, 4) == 1:               # STAT 칸은 32판부터
+            sh.append([_g(v, 1), 0.0, _g(v, at)])   # Bs에 BINIT
 
     # ---- Generator ----
     gen = []
@@ -475,11 +644,13 @@ def psse_to_case(raw_path: str | Path) -> ACDCCase:
         AC_gen[:, 13] = gen[:, 8] * 1e6
         AC_gen[:, 14] = gen[:, 9] * 1e6
 
-    # ---- 2단자 DC : 한 회선 = 3줄 (MATPOWER psse_convert_hvdc 와 같게) ----
+    # ---- DC 장치 ----
+    # 2단자 DC : 한 회선 = 3줄. LCC 로 못 옮기면 MATPOWER psse_convert_hvdc 와 같게 발전기 둘로
     #   1줄 MDC(2) · SETVL(4) · VSCHD(5) / 2줄 정류기 버스 IPR(1) / 3줄 인버터 버스 IPI(1)
     #   P = |SETVL| (MDC 1, MW) · |SETVL|·VSCHD/1000 (MDC 2, A) · MDC 0 = 끔 · 손실 0 · 전압 설정값 = 그 버스 VM
     t2 = sec("TWO_TERMINAL_DC")
-    dcl = []
+    dcl, links = [], []
+    vb = dict(zip(bus_all[:, 0].tolist(), bus_all[:, 1].tolist()))
     vm = dict(zip(bus_all[:, 0].tolist(), bus_all[:, 3].tolist()))
     for k in range(0, len(t2) - 2, 3):
         a, r, i = _parse_line(t2[k]), _parse_line(t2[k + 1]), _parse_line(t2[k + 2])
@@ -487,11 +658,21 @@ def psse_to_case(raw_path: str | Path) -> ACDCCase:
         fb, tb = abs(_g(r, 1)), abs(_g(i, 1))
         if not (is_active(fb) and is_active(tb)):
             raise ValueError(f"'{path.name}' 의 2단자 DC 선로가 없는 버스({fb:g} · {tb:g})에 붙어 있습니다.")
+        # LCC 값이 다 있으면 LCC 로 (2026-12-11) — 모자라면(XC = 0 등) 예전처럼 양 끝 발전기로
+        link = _psse_lcc(a, r, i, vb) if mdc in (1, 2) else None
+        if link:
+            links.append(link)
+            continue
         p = setvl if mdc == 1 else setvl * vschd / 1000 if mdc == 2 else 0.0
         dcl.append([fb, tb, float(mdc != 0), p, vm[fb], vm[tb], 0.0, 0.0])
     if dcl:
         AC_gen = _add_dclines(AC_gen, dcl)
         ngen = AC_gen.shape[0]
+    vb_on = {b: vb[b] for b in active_ids}
+    nets = _psse_mtdc(sec("MULTI_TERMINAL_DC"), vb_on, path.name)
+    vs_lines = sec("VSC_DC_LINE") or sec("VOLTAGE_SOURCE_CONVERTER")
+    vscs = [x for x in (_psse_vsc(*(_parse_line(ln) for ln in vs_lines[k:k + 3]), vb_on, path.name)
+                        for k in range(0, len(vs_lines) - 2, 3)) if x]
 
     # ---- AC Line Data (선로 + 2권선 변압기) ----
     nline = br.shape[0]
@@ -538,7 +719,19 @@ def psse_to_case(raw_path: str | Path) -> ACDCCase:
         "AC_PLoad_dat": _mat(AC_PLoad),
         "AC_QLoad_dat": _mat(AC_QLoad),
     }
-    return _assemble_ac_case(path.name, ac_tables)
+    case = _assemble_ac_case(path.name, ac_tables)
+    if links or nets or vscs:
+        _add_dc(case, links, nets, vscs, vb)
+    notes = []
+    if facts:
+        where = " · ".join(f"{_g(v, 2):g}" + (f"–{abs(_g(v, 3)):g}" if _g(v, 3) else "") for v in facts)
+        notes.append(f"FACTS {len(facts)}대를 뺐습니다 (버스 {where}). UNIGRID 엔진에 없는 장치라 PSS/E 의 답과 달라질 수 있습니다.")
+    if any(N["inv_p"] for N in nets):
+        notes.append("다단자 LCC 에서 전력을 맞추는 인버터(버스 " + " · ".join(f"{b:g}" for N in nets for b in N["inv_p"])
+                     + ")는 그 전력에 해당하는 전류를 맞추도록 바꿨습니다.")
+    if notes:
+        case.notes = notes
+    return case
 
 
 def _psse_transformers(raw_tr, baseMVA, active_ids, base_kv=None):

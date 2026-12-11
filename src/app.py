@@ -940,12 +940,11 @@ class _GripSplitter(QSplitter):
         return _GripHandle(self.orientation(), self, self._c)
 
 
-def _matacdc_note(parent, case):
-    """MatACDC 변환이 바꾼 것을 알린다 (2026-12-03 · `unigrid_convert.matacdc_to_case` 의 `case.notes`)."""
+def _convert_note(parent, case, head="변환하면서 바꾼 것"):
+    """변환이 바꾸거나 뺀 것을 알린다 — 변환기가 남긴 `case.notes` (MatACDC 2026-12-03 · PSS/E 2026-12-11)."""
     notes = getattr(case, "notes", None)
     if notes:
-        QMessageBox.information(parent, "MatACDC 와 같게 옮긴 곳",
-                                "MatACDC 가 계산할 때 하는 처리를 그대로 옮겼습니다.\n\n" + "\n".join("· " + n for n in notes))
+        QMessageBox.information(parent, head, "\n".join("· " + n for n in notes))
 
 
 class ConvertDialog(QDialog):
@@ -1019,7 +1018,7 @@ class ConvertDialog(QDialog):
                 QMessageBox.warning(self, "읽지 못했습니다",
                                     f"MatACDC 케이스를 읽지 못했습니다.\n\n{exc}")
                 return
-            _matacdc_note(self, case)
+            _convert_note(self, case, "MatACDC 와 같게 옮긴 곳")
         else:
             src, _ = QFileDialog.getOpenFileName(self, f"{name} 파일 고르기", "", patt)
             if not src:
@@ -1036,6 +1035,7 @@ class ConvertDialog(QDialog):
                 QMessageBox.warning(self, "읽지 못했습니다",
                                     f"{src.name} 을 읽지 못했습니다.\n\n{exc}")
                 return
+            _convert_note(self, case)
 
         out, _ = QFileDialog.getSaveFileName(
             self, "UNIGRID 엑셀로 저장", str(src.with_name(f"{src.stem}_unigrid.xlsx")),
@@ -1052,9 +1052,11 @@ class ConvertDialog(QDialog):
 
         n_ac = len(case.tables.get("AC_Bus_dat", []))
         n_dc = len(case.tables.get("DC_Bus_dat", []))
+        n_lcc = len(case.tables.get("LCC_dat", []))
         QMessageBox.information(
             self, "만들었습니다",
             f"{saved.name}\n\nAC 버스 {n_ac}개" + (f" · DC 버스 {n_dc}개" if n_dc else "") +
+            (f" · LCC {n_lcc}대\n(LCC 변압기의 탭은 파일에 적힌 값으로 고정했습니다)" if n_lcc else "") +
             "\n\n이 파일을 그대로 불러와 계산할 수 있습니다.\n"
             "DC 버스·변환기·24시간 부하는 엑셀에서 직접 채워 넣으세요.")
         self.accept()
@@ -8814,6 +8816,8 @@ class Proto(QMainWindow):
         finally:
             charts.SERIES_ANIM = False
         self._rise_result()                       # 계산이 끝나 화면이 처음 뜰 때
+        if fresh_file and getattr(loaded, "notes", None):   # 변환하면서 바꾸거나 뺀 것 (PSS/E 의 FACTS 등)
+            QTimer.singleShot(0, lambda: _convert_note(self, loaded))
 
     def _fade_graph(self):
         """앱 2.3 — 그래프만 바뀌는 조작: 그래프 판의 지금 탭만 밝아진다(표는 그대로)."""
