@@ -318,7 +318,7 @@ function barView(){
 function status(){
   const s=DATA.snap[ST.hour], n=s.n_v+s.n_l, f=DET.freq&&DET.freq.y?DET.freq.y[ST.hour]:null;
   $('status').innerHTML=`<span class="dot ${n?'':'ok'}">● ${n?'위반 '+n+'건':'위반 없음'}</span>
-    <span>주파수<b>${f!=null?f.toFixed(2)+' Hz':'—'}</b></span><span>수렴<b style="color:var(--ok)">${s.conv?'성공':'실패'}</b></span>
+    <span>주파수<b>${f!=null?f.toFixed(2)+' Hz':'—'}</b></span><span>수렴<b style="color:${(s.range_warn||[]).length?'var(--ambt)':'var(--ok)'}">${s.conv?(s.range_warn||[]).length?'성공 · 값 확인':'성공':'실패'}</b></span>
     <span>반복<b>${s.iters??'—'}회</b></span><span>시각<b>${ST.hour+1} H</b></span>
     ${HOST?'':'<span class="demo">시연 — UNIGRID 앱이 미리 계산한 결과입니다. 계통 열기 · 다시 계산은 앱에서 합니다.</span>'}`;
 }

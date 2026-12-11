@@ -136,6 +136,8 @@ class Solution:
     vsc_ideal: bool | None = None
     qlim_enforced: bool = True
     qlim_message: str = ""
+    # 수렴했지만 값이 정상 범위 밖인 것 — [(시각 0부터, 글)] (2026-12-11 · 엔진 chk_solution_range). 없으면 빈 목록
+    range_warnings: list = field(default_factory=list)
     # 무효출력 한계로 묶인 발전기 (2026-08-12, §7.6 G8). 묶는 것 자체는 정상이지만
     # **흡수 쪽(Qmin)에 걸리면 전압이 올라가므로** 사용자가 알아야 한다.
     qlim_bound: int = 0
@@ -1218,6 +1220,8 @@ def _build(raw: dict[str, Any], seconds: float) -> Solution:
         tap_all=_tap_cube(raw),
         qlim_enforced=bool(np.ravel(raw.get("qlim_enforced", [1]))[0]),
         qlim_message=str(raw.get("qlim_message", "") or ""),
+        range_warnings=[(int(a) - 1, b.replace("모선", "버스")) for a, _, b in
+                        (ln.partition("\t") for ln in str(raw.get("range_message", "") or "").splitlines()) if b],
         qlim_bound=int(float(np.ravel(raw.get("qlim_bound", [0]))[0] or 0)),
         qlim_bound_up=int(float(np.ravel(raw.get("qlim_bound_up", [0]))[0] or 0)),
         qlim_bound_dn=int(float(np.ravel(raw.get("qlim_bound_dn", [0]))[0] or 0)),

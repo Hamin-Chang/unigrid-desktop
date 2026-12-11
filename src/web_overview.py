@@ -90,6 +90,7 @@ def data_snapshot(app):
     sol, t = app.sol, app.t
     s = OV.summary(sol, t)
     d = _common(app)
+    d["range_warn"] = [x for k, x in getattr(sol, "range_warnings", []) if k == t]   # 값이 정상 범위 밖 (2026-12-11)
     d.update(conv=s["converged"], iters=s["iters"], mis=s["mis"],
              n_v=s["n_v"], n_l=s["n_l"], n_near=s["n_near"], n_reach=s["n_reach"],
              n_gen_lim=s["n_gen_lim"], n_ic_lim=s["n_ic_lim"], n_ic=s["n_ic"],
@@ -402,6 +403,9 @@ body{font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
 .m .spark{display:flex;align-items:flex-end;gap:3px;height:26px}.m .spark>i{flex:1;max-width:14px;border-radius:2px 2px 0 0}
 .kpi.warn .ic{background:var(--warnbg);color:var(--ambt)} .kpi.ok .ic{background:var(--okbg);color:#1f8a4c}
 .kpi.warn .v{color:var(--ambt)}
+.wrap.snap.rw{grid-template-rows:auto auto auto minmax(280px,1fr)}
+.rwarn{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:12px 20px;background:var(--warnbg);border:1.5px solid var(--amb);font-size:15px}
+.rwarn .ico{width:20px;height:20px;flex:none;color:var(--ambt)} .rwarn b{flex:none} .rwarn .t{flex:1;min-width:0} .rwarn .link{flex:none;margin:0}
 h3{font-size:18px;font-weight:700;display:flex;align-items:center;gap:8px}
 .cnt{font-size:13.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--muted)}
 .cnt.warn{background:var(--warnbg);color:var(--ambt)}
@@ -519,7 +523,7 @@ function loadBars(id,rows,n=10){
 // 요약 카드 뒤 계통도 — force 배치 · 끌기 · 확대
 function topoChart(id){if(!D.topo)return;const ch=chart(id),col=k=>k=='DC'?'#7fb2e5':k=='AC'?'#ef7f7f':'#b9bec8';
   ch.setOption({series:[{type:'graph',layout:'force',roam:true,force:{repulsion:38,edgeLength:16,gravity:.12},symbolSize:6,
-    data:D.topo.nodes.map(([lab,k])=>({name:lab,itemStyle:{color:col(k)}})),
+    data:D.topo.nodes.map(([lab,k],i)=>({id:String(i),name:lab,itemStyle:{color:col(k)}})),
     links:D.topo.edges.map(([a,b,k])=>({source:a,target:b,lineStyle:{color:k=='IC'?'#c9a0ff':k=='REC'||k=='INV'?'#5fbf9f':(DK?'#4a4f5a':'#cfd4dc'),type:k=='IC'?'dashed':'solid',width:1.2}})),
     label:{show:false},emphasis:{focus:'adjacency',label:{show:true,fontSize:12.5,color:C.text}}}]});stop(id)}
 function parts(){return [`AC ${D.n_ac}`].concat(D.n_dc?[`DC ${D.n_dc}`]:[]).concat(D.n_icn?[`IC ${D.n_icn}`]:[]).concat(D.n_lcc?[`LCC ${D.n_lcc}`]:[]).join(' · ')}
@@ -554,6 +558,11 @@ COMMON_JS = ("if(!document.getElementById('sprite'))document.body.insertAdjacent
 SNAP_JS = r"""
 W.classList.add('snap');
 const ndev=D.n_gen_lim+D.n_ic_lim, nviol=D.n_v+D.n_l;
+// 수렴했지만 값이 정상 범위 밖 (2026-12-11) — 맨 위 띠. 셋까지 적고, 더 있으면 눌러서 편다.
+const RW=D.range_warn||[];
+if(RW.length){W.classList.add('rw');let open=false;const b=add(el('<div class="card rwarn"></div>'));
+  const draw=()=>{b.innerHTML=`${ico('alert-circle')}<b>수렴했지만 값이 정상 범위 밖이다</b><span class="t">${(open?RW:RW.slice(0,3)).join(' · ')}${!open&&RW.length>3?` 외 ${RW.length-3}건`:''}</span>${RW.length>3?`<span class="link">${open?'접기':'전부 보기 →'}</span>`:''}`};
+  draw(); if(RW.length>3){b.style.cursor='pointer';b.onclick=()=>{open=!open;draw()}}}
 // 카드 오른쪽 작은 그림 (2026-12-01 사용자 「빈 공간」 → 후보 B) — 모두 계산 결과 값
 const lab=(a,b,c)=>`<div class="lab"><span>${a}</span><span>${b}</span><span>${c}</span></div>`;
 const OKC=DK?'#3fb46f':'#1f8a4c';
@@ -817,12 +826,16 @@ addEventListener('resize',()=>ch.setOption({series:[box()]}));
 // ECharts 는 선 위 글을 선을 따라 눕히되 거꾸로 서지 않게 돌린다 → 선이 왼쪽으로 가면 그림을 좌우로 뒤집어 방향을 맞춘다.
 const isLcc=e=>e[2]==='REC'||e[2]==='INV', LC=DK?'#4cc9a0':'#0f7a5a', back=e=>G.layouts[LAY][e[1]][0]<G.layouts[LAY][e[0]][0];
 const thy=left=>'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 22 22"><g${left?' transform="matrix(-1 0 0 1 22 0)"':''} stroke="${LC}" stroke-width="1.6"><rect x="1.5" y="1.5" width="19" height="19" fill="${C.surface}"/><path d="M2 11H20M15.8 6.6V15.4"/><path d="M6.4 6.8V15.2L15 11Z" fill="${LC}"/></g></svg>`);
-const links=()=>G.edges.map((e,i)=>{const ic=e[2]=='IC',lcc=isLcc(e),w=ic||lcc?1.6:(L[i]!=null?1.2+Math.min(L[i],150)/40:1.2),c=ic?'#a77bd9':lcc?LC:heat(L[i]);
+// VSC (2026-12-11) — 네모를 비스듬히 갈라 AC 버스 쪽 반에 ~ · DC 버스 쪽 반에 = (선 = AC 버스 → DC 버스). 글이 눕지 않게 안 돌린다.
+const VC=DK?'#b58ee6':'#8a5cc4';
+const vsc=e=>{const P=G.layouts[LAY],a=P[e[0]],d=P[e[1]],r=a[0]>d[0],b=a[1]>d[1],x=r?15:7,y=b?15.4:6.6,X=22-x,Y=22-y;   // a · d = AC · DC 버스 자리, (x, y) = ~ 자리
+  return 'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="66" height="66" viewBox="0 0 22 22"><g fill="none" stroke="${VC}" stroke-width="1.4"><rect x="1.5" y="1.5" width="19" height="19" fill="${C.surface}" stroke-width="1.6"/><path d="${r===b?'M1.5 20.5L20.5 1.5':'M1.5 1.5L20.5 20.5'}"/><path d="M${x-3.4} ${y}q1.7 -4 3.4 0t3.4 0"/><path d="M${X-3} ${Y-1.4}h6M${X-3} ${Y+1.4}h6"/></g></svg>`)};
+const links=()=>G.edges.map((e,i)=>{const ic=e[2]=='IC',lcc=isLcc(e),w=ic||lcc?1.6:(L[i]!=null?1.2+Math.min(L[i],150)/40:1.2),c=ic?VC:lcc?LC:heat(L[i]);
   return {source:String(e[0]),target:String(e[1]),
     lineStyle:i===FE?{color:L[i]>100?D.amb:lcc?LC:C.text,width:w+4,type:ic?'dashed':'solid',opacity:1,shadowBlur:14,shadowColor:L[i]>100?D.amb:C.text}
       :{color:c,width:w,type:ic?'dashed':'solid',opacity:1},
-    ...(lcc?{label:{show:true,position:'middle',distance:0,verticalAlign:'middle',formatter:'{t| }\n{i|}\n{t|'+e[2]+'}',rich:{
-      i:{width:22,height:22,backgroundColor:{image:thy(back(e))}},t:{color:LC,fontSize:10.5,fontWeight:700,lineHeight:14,align:'center'}}}}:{})}});
+    ...(lcc||ic?{label:{show:true,...(ic?{rotate:0}:{}),position:'middle',distance:0,verticalAlign:'middle',formatter:'{t| }\n{i|}\n{t|'+(ic?'VSC':e[2])+'}',rich:{
+      i:{width:22,height:22,backgroundColor:{image:ic?vsc(e):thy(back(e))}},t:{color:ic?VC:LC,...(ic?{backgroundColor:C.surface}:{}),fontSize:10.5,fontWeight:700,lineHeight:14,align:'center'}}}}:{})}});
 // 강조한 것을 가운데로 · 조금 확대
 const mid=()=>{const P=G.layouts[LAY],k=FN>=0?[FN]:ENDS;return [k.reduce((s,i)=>s+P[i][0],0)/k.length*1000,k.reduce((s,i)=>s+P[i][1],0)/k.length*1000]};
 ch.setOption({animationDurationUpdate:300,
@@ -854,7 +867,7 @@ ch.getZr().on('mouseup',e=>{if(!down)return;const d=down;down=null;const far=Mat
   if(d.t==='node'&&far){const data=ch.getModel().getSeriesByIndex(0).getData();
     G.layouts[LAY]=G.nodes.map((_,i)=>{const q=data.getItemLayout(i);return [+(q[0]/1000).toFixed(4),+(q[1]/1000).toFixed(4)]});
     G.moved=G.moved||{};G.moved[LAY]=true;bar();send('topo:move:'+LAY+':'+JSON.stringify(G.layouts[LAY]));
-    if(G.edges.some(isLcc))ch.setOption({series:[{data:nodes(),links:links(),...box()}]})}
+    if(G.edges.some(e=>isLcc(e)||e[2]==='IC'))ch.setOption({series:[{data:nodes(),links:links(),...box()}]})}
   else if(!far)send(d.t==='node'?'topo:bus:'+d.i:'topo:edge:'+d.i)});
 """
 
