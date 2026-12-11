@@ -3224,6 +3224,8 @@ class Proto(QMainWindow):
             v = getattr(self, "_webui", None)
             if v is not None:
                 v.hide()
+                for w in self.findChildren(QWidget, options=Qt.FindDirectChildrenOnly):     # 밑의 Qt 화면을 다시 그리게(`web_ui.under`)
+                    w.setUpdatesEnabled(True)
 
     def resizeEvent(self, e):
         super().resizeEvent(e)

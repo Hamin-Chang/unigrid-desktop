@@ -861,20 +861,33 @@ def _push(app):
         v.page().runJavaScript("window.__goto(" + json.dumps(app._webui_state, ensure_ascii=False, allow_nan=False) + ")")
 
 
+def under(app, on):
+    """웹 화면 밑에 깔린 Qt 화면을 다시 그리게(True) · 안 그리게(False) 한다.
+
+    🚨 웹 화면이 덮고 있는 동안 밑의 Qt 화면이 다시 그려지면 맥에서 **그것이 위로 비친다**(2026-12-11 —
+    로딩 중에 엔진 준비가 끝나 옛 Qt 첫 화면의 글자가 바뀌자 그 화면이 결과가 뜰 때까지 덮였다 · 5번 중 5번).
+    `win.grab()` 에는 안 잡힌다 — 실제 창을 찍어야(`screencapture -l`) 보인다.
+    """
+    from PySide6.QtWidgets import QWidget
+    for w in app.children():
+        if isinstance(w, QWidget) and not w.isWindow() and w is not getattr(app, "_webui", None):
+            w.setUpdatesEnabled(on)
+
+
 def sync(app):
     """화면을 다시 그릴 때마다 부른다 — 웹이 맡은 화면이면 얹고, 아니면 걷는다."""
     route = route_of(app) if enabled() else None
     v = getattr(app, "_webui", None)
     if route is None:
         if v is not None:
-            v.hide()
+            v.hide(); under(app, True)
         return
     if v is None:
         v = app._webui = _make(app)
     if route == "start":
         app._webui_state = dict(route="start", dark=bool(app.dark), page=page_model(app, "start"), hour=0, bus=0)
         _push(app)
-        v.setGeometry(app.rect()); v.show(); v.raise_(); v.setFocus()
+        v.setGeometry(app.rect()); v.show(); v.raise_(); v.setFocus(); under(app, False)
         return
     if getattr(app, "_webui_sol", None) is not app.sol:          # 새로 푼 결과 — 값을 다시 만든다
         app._webui_sol = app.sol
@@ -886,7 +899,7 @@ def sync(app):
         app._webui_state["page"] = WO._clean(page_model(app, route))
     _push(app)
     v.setGeometry(app.rect())
-    v.show(); v.raise_(); v.setFocus()
+    v.show(); v.raise_(); v.setFocus(); under(app, False)
 
 
 def busy(app, on, text="조류계산 중입니다..."):
