@@ -28,7 +28,6 @@ import charts
 import topology as T
 
 WEB = Path(__file__).resolve().parent / "web"
-TOPO_MAX = 150      # 버스가 이보다 많으면 계통도를 안 그린다 (force 배치가 무거움)
 HEAT_SHOW = 8       # 시간대별 위반 — 많이 넘은 순으로 이만큼만
 
 
@@ -65,8 +64,9 @@ def _topo(sol):
     gk = T.build_graph(sol)
     n = dict(n_ac=sum(k == "AC" for k in gk.kind), n_dc=sum(k == "DC" for k in gk.kind),
              n_icn=sum(k == "IC" for _a, _b, k in gk.edges), n_lcc=len(gk.lcc), topo=None)
-    if len(gk.keys) <= TOPO_MAX:
-        n["topo"] = dict(nodes=[[gk.label[i], gk.kind[i]] for i in range(len(gk.keys))],
+    if len(gk.keys) <= T.SPREAD_MAX:
+        n["topo"] = dict(xy=T.spread_layout(gk).tolist() if len(gk.keys) > T.WIDE_MIN else None,
+                         nodes=[[gk.label[i], gk.kind[i]] for i in range(len(gk.keys))],
                          edges=[[a, b, k] for a, b, k in gk.edges])
     return n
 
@@ -521,9 +521,12 @@ function loadBars(id,rows,n=10){
   stop(id)}
 
 // 요약 카드 뒤 계통도 — force 배치 · 끌기 · 확대
-function topoChart(id){if(!D.topo)return;const ch=chart(id),col=k=>k=='DC'?'#7fb2e5':k=='AC'?'#ef7f7f':'#b9bec8';
-  ch.setOption({series:[{type:'graph',layout:'force',roam:true,force:{repulsion:38,edgeLength:16,gravity:.12},symbolSize:6,
-    data:D.topo.nodes.map(([lab,k],i)=>({id:String(i),name:lab,itemStyle:{color:col(k)}})),
+function topoChart(id){if(!D.topo)return;const ch=chart(id),XY=D.topo.xy,col=k=>k=='DC'?'#7fb2e5':k=='AC'?'#ef7f7f':'#b9bec8';
+  // 버스가 많으면(xy 가 오면) 계통도와 같은 배치 — 칸에 맞추되 가로세로 비율은 지킨다
+  const fit=()=>{const x=XY.map(p=>p[0]),y=XY.map(p=>p[1]),w=Math.max(...x)-Math.min(...x),h=Math.max(...y)-Math.min(...y)||1,W=ch.getWidth()-30,H=ch.getHeight()-30,s=Math.min((W-24)/w,(H-24)/h);   // 30 = 카드 밖으로 나간 몫(#topo 의 right · bottom)
+    return {left:(W-w*s)/2,top:(H-h*s)/2,width:w*s,height:h*s}};
+  ch.setOption({series:[{type:'graph',...(XY?{layout:'none',...fit(),symbolSize:4}:{layout:'force',force:{repulsion:38,edgeLength:16,gravity:.12},symbolSize:6}),roam:true,
+    data:D.topo.nodes.map(([lab,k],i)=>({id:String(i),name:lab,...(XY?{x:XY[i][0]*1000,y:XY[i][1]*1000}:{}),itemStyle:{color:col(k)}})),
     links:D.topo.edges.map(([a,b,k])=>({source:a,target:b,lineStyle:{color:k=='IC'?'#c9a0ff':k=='REC'||k=='INV'?'#5fbf9f':(DK?'#4a4f5a':'#cfd4dc'),type:k=='IC'?'dashed':'solid',width:1.2}})),
     label:{show:false},emphasis:{focus:'adjacency',label:{show:true,fontSize:12.5,color:C.text}}}]});stop(id)}
 function parts(){return [`AC ${D.n_ac}`].concat(D.n_dc?[`DC ${D.n_dc}`]:[]).concat(D.n_icn?[`IC ${D.n_icn}`]:[]).concat(D.n_lcc?[`LCC ${D.n_lcc}`]:[]).join(' · ')}
@@ -811,8 +814,8 @@ const nodes=()=>G.nodes.map((n,i)=>{const sz=n[1]=='3권선'?6:(n[3]?13:9);retur
   symbolSize:i===FN?sz*2.2:HOT(i)?sz*1.5:sz,symbol:n[1]=='3권선'?'diamond':n[3]?'rect':'circle',
   itemStyle:i===FN?{color:BAD.has(i)?D.amb:col(n[1]),borderColor:C.text,borderWidth:3,shadowBlur:22,shadowColor:BAD.has(i)?D.amb:col(n[1])}
     :{color:BAD.has(i)?D.amb:col(n[1]),borderColor:C.surface,borderWidth:1.5,shadowBlur:BAD.has(i)?12:0,shadowColor:D.amb},
-  label:HOT(i)?{show:true,formatter:n[0],position:'right',fontSize:13,fontWeight:700,color:C.text}
-    :{show:!many,formatter:n[0],position:'right',fontSize:10.5,color:C.muted}}});
+  label:HOT(i)?{silent:true,show:true,formatter:n[0],position:'right',fontSize:13,fontWeight:700,color:C.text}
+    :{silent:true,show:!many,formatter:n[0],position:'right',fontSize:10.5,color:C.muted}}});
 // 그림 칸을 버스 자리의 가로세로 비율에 맞춘다 (2026-11-30). ECharts 는 자리 전체를 칸에 가로 · 세로 따로 늘려 맞추고
 // 점 크기는 가로 배율로만 되돌려서(`_getNodeGlobalScale` = scaleX), 비율이 다르면 원이 타원 · 정사각형이 직사각형이 된다.
 const PAD={l:20,r:20,t:70,b:20};

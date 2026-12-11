@@ -948,10 +948,65 @@ def spread_layout(g):
     LCC 는 선 한가운데에 큰 기호가 붙어, 다른 버스와 겹치면 둘 다 안 보인다.
     LCC 가 없는 계통은 예전 배치 그대로다.
     """
-    # ponytail: 100 버스까지만 — 더 큰 계통은 느리고, 그 크기면 사용자가 끌어 옮긴다
-    if not g.lcc or len(g.keys) > 100:
+    if len(g.keys) > WIDE_MIN:
+        return _wide(g)
+    if not g.lcc:
         return _spread(g)
     return min((_spread(g, seed) for seed in range(1, 9)), key=lambda pos: _untidy(g, pos))
+
+
+WIDE_MIN = 50          # 이보다 버스가 많으면 가로로 넓게 편다(`_wide`)
+_WIDE_CACHE = {}       # 같은 계통을 다시 셈하지 않는다(화면을 다시 그릴 때마다 부른다)
+
+
+def _wide(g):
+    """버스가 많은 계통 — 화면처럼 가로로 넓은 자리를 고르게 채운다 (2026-12-11 사용자 「너무 모아져있어」).
+
+    `_spread` 는 DC 망을 한가운데 두고 나머지를 둘러 놓아, DC 망이 작고 한쪽에 붙은 계통(KPG193)이 초승달로 뭉쳤다.
+    여기서는 선으로 이어진 거리대로만 놓고, 가로 1.6 : 세로 1 로 늘린 뒤 가까운 버스끼리 밀어낸다.
+    """
+    key = (tuple(g.keys), tuple(g.edges))
+    if key in _WIDE_CACHE:
+        return _WIDE_CACHE[key].copy()
+    n = len(g.keys)
+    conv = [e for e in g.edges if e[2] in CONV_KINDS]
+    N = n + len(conv)                            # 변환기 선 한가운데 = 기호 자리. 버스처럼 한 칸을 차지하게 해 기호끼리 안 겹친다
+    adj = [set() for _ in range(N)]
+    for a, b, k in g.edges:
+        if k not in CONV_KINDS:
+            adj[a].add(b); adj[b].add(a)
+    for m, (a, b, _k) in enumerate(conv, n):
+        adj[m] = {a, b}; adj[a].add(m); adj[b].add(m)
+    D = np.array([_hops(adj, i) for i in range(N)], dtype=float)
+    D[D < 0] = D.max() + 1                       # 떨어진 덩어리
+    ring = len({(min(a, b), max(a, b)) for a, b, _k in g.edges}) > n      # 고리가 있는 망 · 가지뿐인 배전망은 덜 민다(지그재그)
+    gap = np.full((N, N), (0.75 if ring else 0.45) * np.sqrt(1.6 / N))
+    gap[n:, :] *= 1.3
+    gap[:, n:] *= 1.3
+    best = None
+    for seed in range(1, 4 if n <= 200 else 2):
+        X = _stress(D, seed=seed)
+        X = X - X.mean(0)
+        X = X @ np.linalg.svd(X, full_matrices=False)[2].T               # 긴 쪽을 가로로
+        X = X / np.maximum(X.max(0) - X.min(0), 1e-9) * [1.6, 1.0]
+        X += np.random.RandomState(0).uniform(-1e-3, 1e-3, X.shape)
+        for _ in range(400):
+            dv = X[:, None, :] - X[None, :, :]
+            dd = np.maximum(np.hypot(dv[..., 0], dv[..., 1]), 1e-6)
+            np.fill_diagonal(dd, 1e9)
+            push = np.clip(gap - dd, 0, None)
+            if push.max() < 1e-4:
+                break
+            X = X + (dv / dd[..., None] * push[..., None] * 0.5).sum(1)
+        X = X[:n]
+        lo, hi = X.min(0), X.max(0)
+        span = max((hi - lo).max(), 1e-9)
+        pos = (X - lo) / span + (1 - (hi - lo) / span) / 2
+        bad = _untidy(g, pos) if g.lcc else count_crossings(g, pos)
+        if best is None or bad < best[0]:
+            best = (bad, pos)
+    _WIDE_CACHE[key] = best[1]
+    return best[1].copy()
 
 
 def _spread(g, seed=1):
