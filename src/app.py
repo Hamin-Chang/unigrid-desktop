@@ -163,9 +163,9 @@ GRID_EDITABLE = {
 #   (조정 칸은 2026-08-27 에 패널로 옮겨 갔다.)
 # LCC (2026-12-11) — 운전 모드에 따라 안 쓰는 칸이 있다. 꼭 필요한데 비웠으면 계산 전에
 # `load_case.check_lcc` 가 어느 LCC 의 무엇인지 말하고 막는다.
-GRID_CLEARABLE: dict[str, set[int]] = {"LCC_dat": {7, 8, 9, 10, 17, 18, 27, 28, 29}}
+GRID_CLEARABLE: dict[str, set[int]] = {"LCC_dat": {7, 8, 9, 10, 17, 18, 27, 28, 29, 30, 31, 32}}
 
-# 엔진 자리가 아니라 **엑셀 서식의 차례**로 보일 표. LCC 는 엔진 30자리 중 19자리만 쓴다.
+# 엔진 자리가 아니라 **엑셀 서식의 차례**로 보일 표. LCC 는 엔진 33자리 중 22자리만 쓴다.
 def _grid_order():
     import format_v2 as F
     return {"LCC_dat": [c.v1_col - 1 for c in F.BY_NAME["ACDC LCC Data"].cols]}

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""ACDC LCC Data 시트 (19열) — 저장했다 다시 열어도 같은가 · 빈칸을 막나. 계산은 안 한다.
+"""ACDC LCC Data 시트 (22열) — 저장했다 다시 열어도 같은가 · 빈칸을 막나. 계산은 안 한다.
 
     python tests/test_lcc_sheet.py
 """
@@ -39,7 +39,7 @@ def refused(*rows):
 
 
 sheet = F.BY_NAME["ACDC LCC Data"]
-assert len(sheet.cols) == 19 and len({c.v1_col for c in sheet.cols}) == 19
+assert len(sheet.cols) == 22 and len({c.v1_col for c in sheet.cols}) == 22
 
 # 저장 → 다시 열기
 case = load_case(REPO / "cases/ACDC_CIGRE_MVACMVDCLVDC.xlsx")
@@ -49,6 +49,12 @@ out = write_case(case, Path(tempfile.mkdtemp()) / "lcc.xlsx")
 back = load_case(out).tables["LCC_dat"].to_numpy()
 assert back.shape == (2, 30), back.shape
 assert np.array_equal(back, full, equal_nan=True)
+
+# 변환 손실을 적으면 33열까지 넘어간다 (비우면 위처럼 30열 그대로)
+full = np.hstack([full, [[0.5, 1, 2], [N, N, N]]])
+case.tables["LCC_dat"] = pd.DataFrame(full)
+back = load_case(write_case(case, out.with_name("loss.xlsx"))).tables["LCC_dat"].to_numpy()
+assert np.array_equal(back, full, equal_nan=True), back.shape
 
 # LCC 가 없는 계통은 그대로 열린다
 load_case(REPO / "cases/ACDC_CIGRE_MVACMVDCLVDC.xlsx")
@@ -81,7 +87,7 @@ except ValueError:
     pass
 # 상태 이름 — 소호각이 최솟값인 beta 만 CEA 로 (두 시각 : 최솟값 · 최솟값보다 큼)
 import app_engine                                 # noqa: E402
-cube = np.zeros((2, 12, 2))
+cube = np.zeros((2, 13, 2))
 cube[:, 5, :] = [[1, 1], [6, 6]]
 cube[1, 9, :] = [18.0000001, 18.5]
 app_engine._lcc_beta_to_cea(cube, np.array([REC, INV]))
@@ -92,10 +98,10 @@ import checks                                     # noqa: E402
 
 
 def limits(table, states, warns=(0, 0)):
-    c = np.zeros((2, 12, 1))
+    c = np.zeros((2, 13, 1))
     c[:, 0, 0], c[:, 2, 0], c[:, 5, 0], c[:, 6, 0] = [1, 2], [0, 1], states, warns
     sol = SimpleNamespace(LCC=c, case_tables={"LCC_dat": np.array(table)}, at=lambda w, t: c[:, :, t],
-                          cols=lambda w: app_engine.COLUMNS["LCC"][12])
+                          cols=lambda w: app_engine.COLUMNS["LCC"][13])
     return [r[1] for r in checks.lcc_limit_rows(sol, 0)]
 
 

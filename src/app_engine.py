@@ -78,8 +78,8 @@ COLUMNS: dict[str, dict[int, list[str]]] = {
     },
     # LCC (2026-12-11 · 엔진 v18). 각 = 정류기 점호각 · 인버터 소호각, P·Q 는 AC 모선으로 들어가는 쪽이 +
     "LCC": {
-        12: ["LCC", "Link", "Role", "BusAC", "BusDC", "State", "Warn", "I[kA]",
-             "V_DC[kV]", "Angle[deg]", "P_AC[MW]", "Q_AC[MVAR]"],
+        13: ["LCC", "Link", "Role", "BusAC", "BusDC", "State", "Warn", "I[kA]",
+             "V_DC[kV]", "Angle[deg]", "P_AC[MW]", "Q_AC[MVAR]", "P_loss[MW]"],
     },
 }
 

@@ -278,7 +278,7 @@ SHEETS: list[Sheet] = [
     ], v1_widths=(10,)),
 
     # LCC (2026-12-11 · 엔진 v18) — 한 줄 = LCC 한 대, 정류기·인버터 짝은 Link # 로 잇는다.
-    # 자리(v1_col)는 엔진 `preprocess_LCC.m` 의 30열이다. 엔진이 안 읽는 11열(15~17 · 20~27)은
+    # 자리(v1_col)는 엔진 `preprocess_LCC.m` 의 33열이다. 엔진이 안 읽는 11열(15~17 · 20~27)은
     # 서식에 두지 않는다 — 적어도 계산에 안 들어가는 칸이라 들어간 줄 알게 된다.
     # 값이 빠졌는지는 `load_case.check_lcc` 가 본다(모드마다 필요한 칸이 달라서 required 로는 못 가린다).
     Sheet("ACDC LCC Data", optional_sheet=True, cols=[
@@ -300,7 +300,11 @@ SHEETS: list[Sheet] = [
         _c("Bridges", "", 12, required=False),
         _c("X_c", "Ω/bridge", 13, required=False),
         _c("T (valve/AC)", "", 14, required=False),
-    ], v1_widths=(30,)),
+        # 변환 손실 P_loss = a + b·I + c·I² (I = DC 전류 kA) — 비우면 0
+        _c("LossA", "MW", 31, required=False),
+        _c("LossB", "kV", 32, required=False),
+        _c("LossC", "Ω", 33, required=False),
+    ], v1_widths=(30, 33)),
 ]
 
 BY_NAME = {s.name: s for s in SHEETS}
@@ -371,6 +375,8 @@ VALUE_NOTES: list[tuple[str, str, str]] = [
     ("ACDC LCC Data", "gamma_min", "인버터에 적는다"),
     ("ACDC LCC Data", "T (valve/AC)",
      "변환 변압기의 실제 권선비(밸브 쪽 ÷ AC 쪽)다.  AC Line Data 의 Tap ratio(1 근처 값)와 다르다"),
+    ("ACDC LCC Data", "LossA",
+     "변환 손실 = LossA + LossB × I + LossC × I² (I 는 DC 전류 kA).  비우면 0 이다"),
     ("ACDC LCC Data", "(필터)", "AC 필터 · 커패시터는 이 시트가 아니라 AC Bus Data 의 Bs 에 적는다"),
     ("(전체)", "단위", "전력 = MW · Mvar · MVA / 전압 = kV / 임피던스 = Ω 또는 pu"),
     ("(전체)", "부하 시트", "첫 열이 버스 번호, 그다음부터 시각 1·2·3… 이다"),

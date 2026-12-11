@@ -79,10 +79,10 @@ RULES = {
         3: SHARE, 4: SHARE, 5: SHARE, 6: SHARE, 7: SHARE, 8: SHARE,
         9: FREE, 10: FREE, 11: POS, 12: FREE, 13: POS, 14: POS, 15: POS, 16: INT,
     },
-    "LCC_dat": {      # 엔진 30자리 (2026-12-11) — 이름은 format_v2 의 ACDC LCC Data
+    "LCC_dat": {      # 엔진 33자리 (2026-12-11) — 이름은 format_v2 의 ACDC LCC Data
         0: INT_POS, 1: INT_POS, 2: FLAG, 3: BUS_AC, 4: BUS_DC, 5: FLAG, 6: LCC_MODE,
         7: POS, 8: POS, 9: POS, 10: NONNEG, 11: INT_POS, 12: POS, 13: POS,
-        17: NONNEG, 18: NONNEG, 27: POS, 28: POS, 29: NONNEG,
+        17: NONNEG, 18: NONNEG, 27: POS, 28: POS, 29: NONNEG, 30: NONNEG, 31: NONNEG, 32: NONNEG,
     },
     "DC_Bus_dat": {   # 8열 (앱 2.3): Bus | Z_p | I_p | P_p | V0 | V_base | VM min | VM max
         0: BUS_DC, 1: SHARE, 2: SHARE, 3: SHARE, 4: POS, 5: POS, 6: POS, 7: POS,

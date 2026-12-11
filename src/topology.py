@@ -588,7 +588,8 @@ def lcc_facts(sol, k, t=0):
            ("상태", app_engine.LCC_STATE.get(int(v["State"]), "?")),
            ("DC 전류 [kA]", f"{v['I[kA]']:,.4f}"), ("DC 전압 [kV]", f"{v['V_DC[kV]']:,.2f}"),
            ("점호각 [deg]" if rec else "소호각 [deg]", f"{v['Angle[deg]']:,.2f}"),
-           ("P [MW]", f"{v['P_AC[MW]']:,.3f}"), ("Q [MVAr]", f"{v['Q_AC[MVAR]']:,.3f}")]
+           ("P [MW]", f"{v['P_AC[MW]']:,.3f}"), ("Q [MVAr]", f"{v['Q_AC[MVAR]']:,.3f}"),
+           ("변환 손실 [MW]", f"{v['P_loss[MW]']:,.3f}")]
     warn = int(v["Warn"])
     if warn & 1:
         out.append(("경고", "소호각이 최솟값보다 작음"))
